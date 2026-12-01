@@ -3370,7 +3370,7 @@ function wait(n){if(window.firebase&&typeof firebase.auth==='function'){firebase
 <label>E-mail<input id="ita-af-email" type="email" maxlength="180"></label>
 <label>Instagram / rede social<input id="ita-af-rede" maxlength="180"></label>
 <label>Cupom individual *<input id="ita-af-cupom" required maxlength="24" placeholder="Ex.: ITA01 ou ELIANA01" autocomplete="off" pattern="[A-Za-z0-9_-]{3,24}" title="Use de 3 a 24 caracteres: letras, números, hífen ou sublinhado"></label>
-<label>Situação<select id="ita-af-ativo"><option value="true">Ativa</option><option value="false">Inativa</option></select></label>
+<label>Comissão (%)<input id="ita-af-percent" type="number" min="0" max="100" step="0.01" value="10" required></label><label>Situação<select id="ita-af-ativo"><option value="true">Ativa</option><option value="false">Inativa</option></select></label>
 </div>
 <label>Observações<textarea id="ita-af-obs" rows="2"></textarea></label>
 <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button type="submit" id="ita-af-save">Salvar no Firebase</button><button type="button" id="ita-af-new">Novo cadastro</button></div>
@@ -3395,7 +3395,7 @@ const paid=o=>['PAGO','PAGA','PAID','APPROVED','APROVADO','APROVADA','PAGAMENTO 
 const value=o=>{const v=o.total??o.valorTotal??o.valor??o.totalPedido;const n=Number(v);return Number.isFinite(n)&&n>=0?n:0};
 const rowCell=(tr,v)=>{const td=document.createElement('td');td.textContent=String(v??'—');tr.appendChild(td);return td};
 function message(t){status.textContent=t}
-function reset(){current=null;$('ita-af-form').reset();$('ita-af-form-title').textContent='Cadastrar afiliada';$('ita-af-history').hidden=true;message('Novo cadastro pronto.')}
+function reset(){current=null;$('ita-af-cupom').readOnly=false;$('ita-af-form').reset();$('ita-af-form-title').textContent='Cadastrar afiliada';$('ita-af-history').hidden=true;message('Novo cadastro pronto.')}
 function stats(c){if(!orders)return null;const found=orders.filter(d=>cupom(d.data())===norm(c));const ok=found.filter(d=>paid(d.data()));return{all:found,ok,commission:ok.reduce((sum,d)=>sum+value(d.data())*.1,0)}}
 function render(){
  rows.replaceChildren();$('ita-af-count').textContent=records?records.length:'—';
@@ -3407,13 +3407,13 @@ function render(){
  if(!records)return;
  const q=val('ita-af-search').toLowerCase(),list=records.filter(d=>{const p=d.data();return [p.nome,p.cupom,p.codigo,p.whatsapp].some(x=>String(x||'').toLowerCase().includes(q))});
  if(!list.length){const tr=document.createElement('tr');rowCell(tr,records.length?'Nenhum resultado encontrado.':'Nenhuma afiliada cadastrada nesta coleção.').colSpan=8;rows.appendChild(tr);return}
- for(const d of list){const p=d.data(),c=norm(p.cupom||p.codigo),s=stats(c),tr=document.createElement('tr');
- rowCell(tr,p.nome||d.id);rowCell(tr,c||'Não informado');rowCell(tr,p.whatsapp||p.email||'—');rowCell(tr,p.ativo===false?'Inativa':'Ativa');rowCell(tr,s?s.all.length:'—');rowCell(tr,s?s.ok.length:'—');rowCell(tr,s?money(s.commission):'—');
+ for(const d of list){const p=d.data(),c=norm(p.codigo||p.cupom),s=stats(c),tr=document.createElement('tr');
+ rowCell(tr,p.nome||d.id);rowCell(tr,c||'Não informado');rowCell(tr,p.whatsapp||p.email||'—');rowCell(tr,(p.ativa??p.ativo)===false?'Inativa':'Ativa');rowCell(tr,s?s.all.length:'—');rowCell(tr,s?s.ok.length:'—');rowCell(tr,s?money(s.commission):'—');
  const actions=rowCell(tr,'');const edit=document.createElement('button');edit.textContent='Editar';edit.type='button';edit.addEventListener('click',()=>editRecord(d));const hist=document.createElement('button');hist.textContent='Pedidos';hist.type='button';hist.style.marginLeft='5px';hist.addEventListener('click',()=>history(d));actions.append(edit,hist);rows.appendChild(tr)
  }
 }
-function editRecord(d){const p=d.data();current=d.id;$('ita-af-nome').value=p.nome||'';$('ita-af-whatsapp').value=p.whatsapp||'';$('ita-af-email').value=p.email||'';$('ita-af-rede').value=p.redeSocial||p.instagram||'';$('ita-af-cupom').value=norm(p.cupom||p.codigo);$('ita-af-ativo').value=p.ativo===false?'false':'true';$('ita-af-obs').value=p.observacoes||'';$('ita-af-form-title').textContent='Editar afiliada: '+(p.nome||d.id);message('Editando afiliada existente.');panel.scrollTo({top:0,behavior:'smooth'})}
-function history(d){const p=d.data(),s=stats(p.cupom||p.codigo),body=$('ita-af-history-rows');body.replaceChildren();$('ita-af-history').hidden=false;$('ita-af-history-title').textContent='Pedidos: '+(p.nome||d.id);$('ita-af-history-info').textContent=s?s.all.length+' pedido(s) identificados pelo cupom. Apenas os pagos entram na estimativa de comissão.':'Histórico indisponível: leitura de pedidos não autorizada.';
+function editRecord(d){const p=d.data();current=d.id;$('ita-af-nome').value=p.nome||'';$('ita-af-whatsapp').value=p.whatsapp||'';$('ita-af-email').value=p.email||'';$('ita-af-rede').value=p.redeSocial||p.instagram||'';$('ita-af-cupom').value=norm(p.codigo||p.cupom);$('ita-af-ativo').value=(p.ativa??p.ativo)===false?'false':'true';$('ita-af-obs').value=p.observacoes||'';$('ita-af-percent').value=p.percent??p.comissaoPercentual??10;$('ita-af-cupom').readOnly=true;$('ita-af-form-title').textContent='Editar afiliada: '+(p.nome||d.id);message('Editando afiliada existente.');panel.scrollTo({top:0,behavior:'smooth'})}
+function history(d){const p=d.data(),s=stats(p.codigo||p.cupom),body=$('ita-af-history-rows');body.replaceChildren();$('ita-af-history').hidden=false;$('ita-af-history-title').textContent='Pedidos: '+(p.nome||d.id);$('ita-af-history-info').textContent=s?s.all.length+' pedido(s) identificados pelo cupom. Apenas os pagos entram na estimativa de comissão.':'Histórico indisponível: leitura de pedidos não autorizada.';
  if(s)for(const doc of s.all){const o=doc.data(),tr=document.createElement('tr');rowCell(tr,o.numero||doc.id);rowCell(tr,cupom(o));rowCell(tr,o.statusPagamento||o.status||'—');rowCell(tr,money(value(o)));rowCell(tr,paid(o)?money(value(o)*.1):'Não devida');body.appendChild(tr)}
  $('ita-af-history').scrollIntoView({behavior:'smooth',block:'nearest'})
 }
@@ -3422,7 +3422,7 @@ function open(){
  if(!admin()){message('Acesso restrito ao administrador.');return}
  close();panel.style.display='block';reset();records=null;orders=null;render();message('Consultando afiliadas e pedidos reais…');
  try{const db=firebase.firestore();
- stops.push(db.collection('afiliadas').onSnapshot(s=>{records=s.docs;render();message(records.length+' afiliada(s) carregada(s) da coleção afiliadas.')},e=>{records=null;render();message('Falha na leitura de afiliadas: '+(e.code||e.message))}));
+ stops.push(db.collection('afiliadas').onSnapshot(s=>{records=(docs=>docs.filter(d=>{const p=d.data(),c=norm(p.codigo||p.cupom);return !c||d.id===c||!docs.some(other=>other.id===c&&norm(other.data().codigo)===c)}))(s.docs);render();message(records.length+' afiliada(s) carregada(s) da coleção afiliadas.')},e=>{records=null;render();message('Falha na leitura de afiliadas: '+(e.code||e.message))}));
  stops.push(db.collection('pedidosTeste').onSnapshot(s=>{orders=s.docs;render()},e=>{orders=null;render();message('Histórico de pedidos indisponível: '+(e.code||e.message))}));
  }catch(e){message('Falha ao conectar: '+e.message)}
 }
@@ -3432,9 +3432,9 @@ $('ita-af-form').addEventListener('submit',async ev=>{
  if(records===null){message('Não é seguro salvar enquanto a leitura de afiliadas estiver bloqueada: não é possível verificar cupons duplicados.');return}
  const duplicate=records.find(d=>d.id!==current&&norm(d.data().cupom||d.data().codigo)===c);
  if(duplicate){message('Cupom '+c+' já está atribuído a '+(duplicate.data().nome||duplicate.id)+'. Edite o cadastro existente.');return}
- const data={nome,whatsapp:val('ita-af-whatsapp'),email:val('ita-af-email').toLowerCase(),redeSocial:val('ita-af-rede'),cupom:c,ativo:val('ita-af-ativo')==='true',observacoes:val('ita-af-obs'),comissaoPercentual:10,atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()};
+ const percent=Number(val('ita-af-percent'));if(!val('ita-af-percent')||!Number.isFinite(percent)||percent<0||percent>100){message('Comissão inválida.');return}if(current&&current!==c){message('Cadastro antigo: migre para o ID do cupom antes de editar.');return}const data={nome,whatsapp:val('ita-af-whatsapp'),email:val('ita-af-email').toLowerCase(),redeSocial:val('ita-af-rede'),codigo:c,ativa:val('ita-af-ativo')==='true',observacoes:val('ita-af-obs'),percent,atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()};
  busy=true;$('ita-af-save').disabled=true;message('Salvando no Firebase…');
- try{const col=firebase.firestore().collection('afiliadas');if(current){await col.doc(current).update(data);message('Afiliada atualizada com sucesso.')}else{data.criadoEm=firebase.firestore.FieldValue.serverTimestamp();const ref=await col.add(data);current=ref.id;$('ita-af-form-title').textContent='Editar afiliada: '+nome;message('Afiliada cadastrada. ID: '+ref.id)}}
+ try{const col=firebase.firestore().collection('afiliadas');if(current){await col.doc(current).update(data);message('Afiliada atualizada com sucesso.')}else{data.criadoEm=firebase.firestore.FieldValue.serverTimestamp();const ref=col.doc(c);await firebase.firestore().runTransaction(async tx=>{const snap=await tx.get(ref);if(snap.exists)throw Error('Cupom já cadastrado.');tx.set(ref,{...data,foto:'',criado:Date.now()})});current=ref.id;$('ita-af-cupom').readOnly=true;$('ita-af-form-title').textContent='Editar afiliada: '+nome;message('Afiliada cadastrada. ID: '+ref.id)}}
  catch(e){message('Não foi possível salvar: '+(e.code||e.message)+'. Revisaremos as permissões de afiliadas ao final, junto com as demais regras.')}
  finally{busy=false;$('ita-af-save').disabled=false}
 });
@@ -3502,7 +3502,7 @@ function wait(n){if(window.firebase&&typeof firebase.auth==='function')firebase.
 (function(){
 'use strict';
 const $=id=>document.getElementById(id),panel=$('ita-crachas-real'),cards=$('ita-cr-cards'),status=$('ita-cr-status');
-const STORE='https://itaenergyfit-bot.github.io/itaenergyfit-os/';
+const STORE='https://itaenergyfit-bot.github.io/itaenergyfit-os/loja-teste/';
 let affiliates=null,orders=null,stops=[],editing=null,busy=false;
 const admin=()=>!!(window.firebase&&typeof firebase.auth==='function'&&firebase.auth().currentUser?.email?.toLowerCase()==='itaenergyfit@gmail.com');
 const norm=v=>String(v??'').trim().toUpperCase(),money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
@@ -3518,7 +3518,7 @@ function open(){
  if(!admin()){setStatus('Acesso restrito ao administrador autenticado.');return}
  stop();affiliates=null;orders=null;panel.style.display='block';cards.replaceChildren();setStatus('Carregando afiliadas reais…');
  try{const db=firebase.firestore();
- stops.push(db.collection('afiliadas').onSnapshot(s=>{affiliates=s.docs;render()},e=>{affiliates=null;render();setStatus('Erro ao consultar afiliadas: '+(e.code||e.message))}));
+ stops.push(db.collection('afiliadas').onSnapshot(s=>{affiliates=(docs=>docs.filter(d=>{const p=d.data(),c=norm(p.codigo||p.cupom);return !c||d.id===c||!docs.some(other=>other.id===c&&norm(other.data().codigo)===c)}))(s.docs);render()},e=>{affiliates=null;render();setStatus('Erro ao consultar afiliadas: '+(e.code||e.message))}));
  stops.push(db.collection('pedidosTeste').onSnapshot(s=>{orders=s.docs;render()},e=>{orders=null;render();setStatus('Pedidos indisponíveis: '+(e.code||e.message))}));
  }catch(e){setStatus('Erro de conexão: '+e.message)}
 }
@@ -3527,7 +3527,7 @@ function render(){
  if(!affiliates){setStatus('Aguardando afiliadas do Firebase…');return}
  setStatus(affiliates.length+' afiliada(s) real(is) • 10 espaços de crachás.'+(orders===null?' Pedidos ainda não disponíveis.':'')+(affiliates.length>10?' Atenção: existem mais de 10 afiliadas cadastradas.':''));
  affiliates.slice(0,10).forEach(d=>{
- const p=d.data(),c=norm(p.cupom||p.codigo),url=STORE+'?ref='+encodeURIComponent(c),card=node('article',null,'card');
+ const p=d.data(),c=norm(p.codigo||p.cupom),url=STORE+'?ref='+encodeURIComponent(c),card=node('article',null,'card');
  const front=node('div',null,'badgefront'),avatar=node('div');
  if(p.fotoCracha&&/^data:image\/(jpeg|png|webp);base64,/.test(p.fotoCracha)){const img=node('img');img.src=p.fotoCracha;avatar.appendChild(img)}
  else avatar.appendChild(node('div','👤'));front.append(avatar,node('h3',p.nome||'Sem nome'),node('p','AFILIADA'),node('h2',c||'Sem cupom'));
