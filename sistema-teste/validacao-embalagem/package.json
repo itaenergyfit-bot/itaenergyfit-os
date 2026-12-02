@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node confirmar-embalagem.test.mjs",
+    "test:firestore": "firebase emulators:exec --only firestore --project demo-ita-embalagem \"node confirmar-embalagem.firestore.test.mjs\""
+  },
+  "devDependencies": {
+    "@google-cloud/firestore": "9.4.1",
+    "firebase-tools": "15.37.0"
+  }
+}
