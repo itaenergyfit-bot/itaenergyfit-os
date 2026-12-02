@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';
+import {startStage,ORIGIN,OPERATOR,HOOK_SECRET,assertLocalEmulators} from './servidor-local.mjs';
+assertLocalEmulators();
+const fixed=Date.now(),stage=await startStage({clock:()=>fixed,freteConectado:process.argv.includes('--frete-conectado'),firestoreRest:process.argv.includes('--firestore-rest')});
+const {db,auth}=stage;
+const fixture={nome:'Conjunto fictício',preco:'110,00',peso_kg:0.7,comprimento_cm:35,largura_cm:25,altura_cm:5,tamanhos:{G:1}};
+const d=(col,id)=>db.collection(col).doc(id);
+const token=async(op,body)=>{
+ const resp=await fetch('http://127.0.0.1:9092/identitytoolkit.googleapis.com/v1/accounts:'+op+'?key=fake-api-key',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,returnSecureToken:true})});
+ const result=await resp.json();assert.equal(resp.status,200,JSON.stringify(result.error));assert.ok(result.idToken);return result.idToken;
+};
+const json=async(path,body,token,headers={})=>fetch(stage.url+path,{method:'POST',headers:{Origin:ORIGIN,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...headers},body:JSON.stringify(body)});
+const read=async(c,id)=>(await d(c,id).get()).data();
+const signedHook=async(id,real=true)=>{
+ const ts=Math.floor(fixed/1000),rid='notificacao-teste',signature=createHmac('sha256',real?HOOK_SECRET:'segredo-incorreto').update('id:'+id+';request-id:'+rid+';ts:'+ts+';').digest('hex');
+ return json('/webhooks/mercado-pago?data.id='+id,{type:'payment',data:{id},status:'approved'},null,{'x-request-id':rid,'x-signature':'ts='+ts+',v1='+signature});
+};
+try{
+ await auth.createUser({...OPERATOR,emailVerified:true});
+ const admin=await token('signInWithPassword',{email:OPERATOR.email,password:OPERATOR.password});
+ const [a,b]=await Promise.all([token('signUp',{}),token('signUp',{})]);
+ await d('produtos','conjunto').set(fixture);
+ await d('afiliadas','ELIANA01').set({codigo:'ELIANA01',ativa:true,descontoPercentual:10});
+ const body={cliente:'Compradora fictícia',whatsapp:'11000000000',cep:'01001000',endereco:'Endereço totalmente fictício',cupom:'ELIANA01',freteId:'2',itens:[{id:'conjunto::G',qtd:1}]};
+ const [one,two]=await Promise.all([json('/checkout/preparar',body,a,{'X-Idempotency-Key':'tentativa-uma-1234567890'}),json('/checkout/preparar',body,b,{'X-Idempotency-Key':'tentativa-duas-1234567890'})]);
+ assert.equal(one.status,200);assert.equal(two.status,200);
+ const first=(await one.json()).pedidoId,second=(await two.json()).pedidoId;
+ assert.notEqual(first,second);
+ assert.equal((await json('/checkout/redirecionar',{pedidoId:first},b)).status,403);
+ const results=await Promise.all([json('/checkout/redirecionar',{pedidoId:first},a),json('/checkout/redirecionar',{pedidoId:second},b)]);
+ assert.deepEqual(results.map(x=>x.status).sort((x,y)=>x-y),[200,409]);
+ assert.equal(stage.createdCount(),1);
+ const winner=results[0].ok?first:second;
+ if(process.argv.includes('--frete-conectado'))assert.ok(stage.registeredAmount(winner)>9900);
+ else assert.equal(stage.registeredAmount(winner),11116);
+ assert.equal((await read('produtos','conjunto')).tamanhos.G,1);
+ assert.equal((await json('/embalagens/confirmar',{pedidoId:winner},a)).status,403);
+ assert.equal((await json('/embalagens/confirmar',{pedidoId:winner},admin)).status,409);
+ assert.equal((await signedHook('1001',false)).status,401);
+ stage.setPayment(winner,{id:'1001',status:'pending'});
+ assert.equal((await signedHook('1001')).status,200);
+ assert.equal((await read('pedidos',winner)).status,'Aguardando Pagamento');
+ assert.equal((await read('reservasSaldoOficial','conjunto')).quantidades.G,1);
+ stage.setPayment(winner,{id:'1001',status:'approved'});
+ assert.equal((await signedHook('1001')).status,200);
+ assert.equal((await read('pedidos',winner)).status,'Pagamento Aprovado');
+ assert.equal((await read('produtos','conjunto')).tamanhos.G,1);
+ const packed=await Promise.all([json('/embalagens/confirmar',{pedidoId:winner},admin),json('/embalagens/confirmar',{pedidoId:winner},admin)]);
+ assert.deepEqual((await Promise.all(packed.map(r=>r.json()))).map(x=>x.status).sort(),['confirmada','ja-confirmada']);
+ assert.equal((await read('produtos','conjunto')).tamanhos.G,0);
+ assert.equal((await read('movimentosEmbalagemOficial',winner)).adminUid,OPERATOR.uid);
+ console.log('OK: HTTP local, compradores e operador do Firebase Auth emulado, frete '+(process.argv.includes('--frete-conectado')?'consultado no Worker real':'simulado')+', Mercado Pago simulado (pendente/aprovado) e baixa única.');
+}finally{await stage.close();}
