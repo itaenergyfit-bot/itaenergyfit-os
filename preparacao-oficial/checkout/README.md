@@ -31,11 +31,7 @@ simuladas do Mercado Pago. Nenhuma cobrança foi criada.
 2. Proteger o início do checkout por sessão do comprador, prova de acesso
    ao pedido e limites de reserva. Mostrar o valor validado antes da
    finalização e evitar que saída para WhatsApp inicie a mesma reserva.
-3. Configurar autenticação do operador, entradas internas e webhook com
-   validação de assinatura. Vincular a credencial do vendedor oficial e
-   usar permissões do servidor. Nenhum navegador deve gravar provas ou
-   estados auxiliares. A API de baixa espera adaptador transacional
-   compatível com o Admin SDK; o Worker atual não tem esse adaptador.
+3. O roteador de preparação já valida a identidade do comprador, vincula o pedido à sessão, restringe embalagem por UID autorizado e confere a assinatura do webhook. Está desligado por padrão. Ainda falta conectar o verificador real de tokens e revogação do Firebase, aprovar e configurar os operadores, ligar um controle de tráfego real, validar o Firebase Auth em homologação e integrar o cliente. O Worker atual não contém o adaptador transacional da API. Vincular a credencial do vendedor oficial só no servidor. Antes de trocar o checkout, preparar a retirada coordenada da criação pública legada de pedidos. Nenhum navegador deve gravar provas ou estados auxiliares.
 4. Validar fechamento da preferência e dos pagamentos na prática, inclusive
    Pix pendente, pagamentos tardios, estorno parcial e resposta ambígua ao
    criar a preferência. Implementar rotina de revisão em vez de recriar
@@ -51,3 +47,9 @@ Referências: [Checkout Pro via preferências](https://www.mercadopago.com.br/de
 Nesta pasta, com Node 22+ e Java 21+, execute `npm install` e `npm test`.
 O teste de integração exige o emulador local usando
 `demo-ita-checkout-oficial`. Não publicar as regras do emulador.
+
+## Acesso e notificações
+
+`npm run test:api` usa Firestore Emulator e identidades fictícias. O teste confere isolamento dos compradores, negativa a token inadequado, baixa concedida só ao operador autenticado, pagamentos verificados e clique repetido. O Webhook só dispara reconsultas, não aceita valor ou status do conteúdo recebido. A assinatura expira para reduzir reaproveitamento; ainda é necessário um processo de conciliação autenticado para eventos não entregues ou atrasados. O histórico de pedidos antigos não vira sessão nova automaticamente.
+
+Referências: [Firebase Admin, verificar tokens](https://firebase.google.com/docs/auth/admin/verify-id-tokens) e [Mercado Pago, assinatura de webhooks](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro-orders/resources/notifications/webhooks).
