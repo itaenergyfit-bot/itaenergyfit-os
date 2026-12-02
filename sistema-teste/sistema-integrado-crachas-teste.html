@@ -2706,6 +2706,7 @@ help.addEventListener("click",async function(){const address=email.value.trim();
 
 
 
+<script type="module" src="./validacao-embalagem/painel-embalagem.mjs"></script>
 </body> na loja ${te.lojaUrl} -->
 <div id="ita-widget" data-cupom="${P.cupomPadrao}" data-nome="${P.nomeAgente}" data-whats="${P.whatsapp}" data-insta="${P.instagram}"></div>
 <script>
@@ -3737,12 +3738,20 @@ const stock=document.getElementById('ita-stock-panel');if(stock){const h=stock.q
 <button id="ita-pack-fb-save" type="button">Enviar materiais locais ao Firebase (teste)</button>
 <p id="ita-pack-fb-message" aria-live="polite">Nenhuma sincronização realizada.</p>
 <div id="ita-pack-fb-list"></div>
-<h3>Pedidos reais do Firebase · consulta segura</h3>
+<h3>Pedidos de teste do Firebase · consulta segura</h3>
 <p class="ita-pack-note">Nesta etapa, somente consulta de pedidos. Confirmar embalagem continua em modo local de teste, sem alterar o Firebase.</p>
 <button type="button" id="ita-pack-load-orders">Consultar pedidos do Firebase</button>
 <label style="display:inline-flex;gap:8px;align-items:center">Pedido existente <select id="ita-pack-real-order"><option value="">Selecione após consultar</option></select></label>
 <p id="ita-pack-firebase-status" aria-live="polite">Aguardando consulta.</p>
-<h3>Preparar pedido</h3>
+<fieldset id="ita-pack-ensaio" style="border:1px solid #3d6253;border-radius:9px;margin:12px 0;padding:12px">
+ <legend>Baixa no estoque isolado</legend>
+ <p>Use um pedido de teste já aprovado. O saldo é fictício e separado para este pedido. Não altera produtos, comissões, frete ou materiais de embalagem.</p>
+ <button id="ita-pack-preparar-ensaio" type="button" disabled>Preparar estoque fictício</button>
+ <button id="ita-pack-confirmar-ensaio" type="button" disabled>Confirmar embalagem de teste</button>
+ <p id="ita-pack-ensaio-aviso" role="status" aria-live="polite">Selecione um pedido para consultar.</p>
+ <ul id="ita-pack-ensaio-saldos" aria-label="Saldos fictícios"></ul>
+</fieldset>
+<h3>Simular materiais de embalagem neste navegador</h3>
 <div class="ita-pack-grid"><label>Número do pedido<input id="ita-pack-order" placeholder="ITA001"></label><label>Quantidade de peças<input id="ita-pack-pieces" type="number" min="1" step="1" value="1"></label><label>Material<select id="ita-pack-choice"></select></label><label>Embalagens<input id="ita-pack-quantity" type="number" min="1" step="1" value="1"></label></div>
 <button id="ita-pack-suggest" type="button">Sugerir automaticamente</button><button id="ita-pack-confirm" type="button">Confirmar embalagem (teste)</button>
 <p id="ita-pack-summary" aria-live="polite"></p><h3>Histórico de teste</h3><div id="ita-pack-history"></div>
@@ -3831,9 +3840,9 @@ $('ita-pack-load-orders').onclick=async()=>{
  realStatus.textContent='Consultando pedidos...';
  try{
   if(!window.firebase||!firebase.apps.length||!firebase.auth().currentUser)throw Error('Entre no sistema como administrador antes de consultar.');
-  const snap=await firebase.firestore().collection('pedidosTeste').limit(30).get();
+  const snap=await firebase.firestore().collection('pedidosTeste').orderBy('criado','desc').limit(30).get();
   realOrders.clear();realSelect.replaceChildren(new Option('Selecione um pedido',''));$('ita-pack-confirm').disabled=false;
-  snap.docs.forEach(doc=>{const d=doc.data()||{};realOrders.set(doc.id,d);const label=doc.id+' — '+String(d.status||d.situacao||'sem status');realSelect.add(new Option(label,doc.id))});
+  snap.docs.forEach(doc=>{const d=doc.data()||{};realOrders.set(doc.id,d);const label=String(d.numero||doc.id)+' · '+money(d.mp_valor_esperado??d.total??0)+' · '+String(d.status||d.situacao||'sem status');realSelect.add(new Option(label,doc.id))});
   realStatus.textContent=snap.empty?'Nenhum pedido disponível.':'Consulta concluída: '+snap.size+' pedido(s). Nenhum dado foi modificado.';
  }catch(e){realStatus.textContent='Consulta não disponível: '+(e.code||e.message)}
 };
@@ -3842,9 +3851,9 @@ realSelect.onchange=()=>{
  const d=realOrders.get(id);if(!d)return;
  $('ita-pack-order').value=id;
  const pieces=getPieces(d);
- if(pieces!==null){$('ita-pack-pieces').value=pieces;msg('Pedido selecionado: '+pieces+' peça(s). Clique em Sugerir automaticamente. Confirmação continua somente local.')}
+ if(pieces!==null){$('ita-pack-pieces').value=pieces;msg('Pedido selecionado: '+pieces+' peça(s). Clique em Sugerir automaticamente. Para o estoque fictício use o quadro Baixa no estoque isolado.')}
  else msg('Pedido selecionado, mas não foi possível identificar a quantidade de peças. Confira os itens do pedido antes de informar a quantidade.');
- realStatus.textContent=isPaid(d)?'Status informado pelo pedido: pago. Ainda não há validação independente do Mercado Pago.':'Pedido sem pagamento confirmado. Preparação definitiva bloqueada.';
+ realStatus.textContent=isPaid(d)?'Pedido indicado como pago. O ensaio confere novamente o pagamento ao confirmar.':'Pedido sem pagamento confirmado. Preparação definitiva bloqueada.';
 };
 render();
 })();
