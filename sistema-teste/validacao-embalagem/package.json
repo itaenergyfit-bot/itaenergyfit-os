@@ -5,10 +5,12 @@
   },
   "scripts": {
     "test": "node confirmar-embalagem.test.mjs",
-    "test:firestore": "firebase emulators:exec --only firestore --project demo-ita-embalagem \"node confirmar-embalagem.firestore.test.mjs\""
+    "test:firestore": "firebase emulators:exec --only firestore --project demo-ita-embalagem \"node confirmar-embalagem.firestore.test.mjs && node permissoes-embalagem.test.mjs\""
   },
   "devDependencies": {
     "@google-cloud/firestore": "9.4.1",
-    "firebase-tools": "15.37.0"
+    "firebase-tools": "15.37.0",
+    "@firebase/rules-unit-testing": "5.0.2",
+    "firebase": "12.19.0"
   }
 }
