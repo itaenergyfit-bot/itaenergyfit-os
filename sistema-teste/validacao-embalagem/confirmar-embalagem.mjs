@@ -2,7 +2,7 @@ const SAFE=/^[A-Za-z0-9_-]{1,120}$/;
 const SIZES=new Set(['PP','P','M','G','GG']);
 
 // Isolated fixtures only. No dependency on the live catalog or paid order documents.
-export async function confirmPacking(db, fixtureId) {
+export async function confirmPacking(db, fixtureId, {verifySource}={}) {
   if (typeof fixtureId!=='string'||!SAFE.test(fixtureId)) throw Error('Identificador de teste inválido.');
   const order=db.collection('embalagemPedidosTeste').doc(fixtureId);
   const ledger=db.collection('embalagemMovimentosTeste').doc(fixtureId);
@@ -12,6 +12,7 @@ export async function confirmPacking(db, fixtureId) {
     if (!snap.exists||snap.data().ambiente!=='isolado') throw Error('Pedido isolado não encontrado.');
     const o=snap.data();
     if (o.mp_status!=='approved'||o.estornado===true||o.cancelado===true) throw Error('Pedido sem pagamento aprovado.');
+    if (verifySource) await verifySource(tx,o,fixtureId);
     const previous=await tx.get(ledger);
     if (o.embalagemConfirmada===true&&previous.exists) return {status:'ja-confirmada'};
     if (o.embalagemConfirmada===true||previous.exists) throw Error('Controle de baixa inconsistente; nenhuma alteração feita.');
