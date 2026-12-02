@@ -19,7 +19,12 @@ export function packageFromCatalog(items){
  let length=0,width=0,height=0,weight=0,units=0;
  for(const row of items){
   const d=row?.catalogo,dim=d?.dim;
-  const m=[d?.peso,dim?.c,dim?.l,dim?.a].map(exactNumber);
+  const standard=[d?.peso,dim?.c,dim?.l,dim?.a].map(exactNumber);
+  const cm=[d?.peso_kg,d?.comprimento_cm,d?.largura_cm,d?.altura_cm].map(exactNumber);
+  const valid=v=>v.every(x=>Number.isFinite(x)&&x>0);
+  if(valid(standard)&&valid(cm)&&standard.some((x,i)=>Math.abs(x-cm[i])>1e-7))
+    fail('medidas-divergentes','Um produto tem medidas diferentes em dois cadastros.');
+  const m=valid(standard)?standard:cm;
   if(!Number.isSafeInteger(row?.qtd)||row.qtd<1||row.qtd>100||m.some(x=>!Number.isFinite(x)||x<=0))
    fail('medidas-ausentes','Um produto não tem peso ou dimensões válidos no catálogo.');
   if(m[0]>30||m.slice(1).some(x=>x>100))fail('medidas-invalidas','Medidas fora dos limites do pacote.');
