@@ -26,10 +26,8 @@ simuladas do Mercado Pago. Nenhuma cobrança foi criada.
 
 ## Ainda não conectar ao ambiente oficial
 
-1. Conectar o frete de servidor real: cotação SuperFrete com origem e pacote
-   do catálogo, e tarifário local privado confrontado com endereço
-   validado. Para CEP geral sem confirmação independente, não oferecer
-   motoboy no checkout automático.
+1. O adaptador de cotação SEDEX/PAC já consulta o Worker de frete existente com CEP e medidas do catálogo; a chamada isolada ao SEDEX foi validada com um CEP público de demonstração. Não houve pedido, pagamento ou mudança no Worker. Antes de ligar ao checkout, conferir o CEP de origem no Worker, preencher peso e dimensões reais para o catálogo e homologar os pacotes principais. Não adivinhar medidas ausentes.
+   Para motoboy, falta ligar o endereço verificado e o tarifário local privado. A opção fica bloqueada sem verificação independente do bairro; um CEP geral ou um endereço digitado não basta. [Consulta de CEP ViaCEP](https://viacep.com.br/).
 2. Proteger o início do checkout por sessão do comprador, prova de acesso
    ao pedido e limites de reserva. Mostrar o valor validado antes da
    finalização e evitar que saída para WhatsApp inicie a mesma reserva.
