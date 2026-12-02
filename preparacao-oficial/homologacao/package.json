@@ -1,0 +1,15 @@
+{
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore,auth --project demo-ita-homologacao \"node homologacao.test.mjs\"",
+    "test:rest": "firebase emulators:exec --only firestore,auth --project demo-ita-homologacao \"node homologacao.test.mjs --firestore-rest\"",
+    "test:frete": "firebase emulators:exec --only firestore,auth --project demo-ita-homologacao \"node homologacao.test.mjs --firestore-rest --frete-conectado\""
+  },
+  "devDependencies": {
+    "firebase-admin": "14.5.1",
+    "firebase-tools": "15.37.0"
+  }
+}
