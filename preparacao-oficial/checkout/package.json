@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node cotacao-oficial.test.mjs && firebase emulators:exec --only firestore --project demo-ita-checkout-oficial \"node checkout-oficial.test.mjs\""
+  },
+  "devDependencies": {
+    "@google-cloud/firestore": "9.4.1",
+    "firebase-tools": "15.37.0"
+  }
+}
