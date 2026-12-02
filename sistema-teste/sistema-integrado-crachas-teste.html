@@ -3384,20 +3384,28 @@ function wait(n){if(window.firebase&&typeof firebase.auth==='function'){firebase
 <p style="color:#c5ddcf">Atenção: estimativas sobre o subtotal dos produtos, sem frete. Não representam valores liquidados ou transferidos. Registro definitivo pelo servidor ainda pendente.</p>
 </section>
 <script>
+window.__ITA_COMISSAO_TESTE=(()=>{
+const norm=v=>String(v??'').trim().toUpperCase();
+const cupom=o=>norm(o.cupom||o.cupomAfiliada||o.codigoAfiliada||o.afiliadaCupom||o.coupon||o.couponCode||(typeof o.afiliada==='string'?o.afiliada:'')||(o.afiliada&&o.afiliada.cupom)||'');
+const paid=o=>{const states=[o.mp_status,o.statusPagamento,o.status_pagamento,o.pagamentoStatus,o.status,o.pagamento?.status].map(norm);return !states.some(x=>/REFUND|CHARGEBACK|ESTORN|CANCEL|REEMBOLS/.test(x))&&states.some(x=>['PAGO','PAGA','PAID','APPROVED','APROVADO','APROVADA','PAGAMENTO APROVADO'].includes(x))};
+const value=o=>{const v=o.mp_valor_esperado??o.total??o.valorTotal??o.valor??o.totalPedido;const n=Number(v);return Number.isFinite(n)&&n>=0?n:0};
+const commission=(o,p)=>{const confirmed=o.comissao;if(typeof confirmed==='number'&&Number.isFinite(confirmed)&&confirmed>=0)return confirmed;const rate=Number(o.mp_cupom_validado?.commissionRate??p.percent??p.comissaoPercentual);const base=Number(o.mp_subtotal_validado??o.subtotal);return Number.isFinite(rate)&&rate>=0&&rate<=100&&Number.isFinite(base)&&base>=0?Math.round(base*rate)/100:null};
+const sum=(orders,p)=>orders.reduce((total,o)=>total+(paid(o)?Math.round((commission(o,p)??0)*100):0),0)/100;
+return Object.freeze({cupom,paid,value,commission,sum});
+})();
+</script>
+<script>
 (function(){
 'use strict';
 const $=id=>document.getElementById(id),panel=$('ita-afiliadas-real'),status=$('ita-af-status'),rows=$('ita-af-rows');
 let records=null,orders=null,stops=[],current=null,busy=false;
 const admin=()=>window.firebase&&typeof firebase.auth==='function'&&firebase.auth().currentUser?.email?.toLowerCase()==='itaenergyfit@gmail.com';
 const val=id=>$(id).value.trim(),norm=v=>String(v??'').trim().toUpperCase(),money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-const cupom=o=>norm(o.cupom||o.cupomAfiliada||o.codigoAfiliada||o.afiliadaCupom||o.coupon||o.couponCode||(typeof o.afiliada==='string'?o.afiliada:'')||(o.afiliada&&o.afiliada.cupom)||'');
-const paid=o=>{const states=[o.mp_status,o.statusPagamento,o.status_pagamento,o.pagamentoStatus,o.status,o.pagamento?.status].map(norm);return !states.some(x=>/REFUND|CHARGEBACK|ESTORN|CANCEL|REEMBOLS/.test(x))&&states.some(x=>['PAGO','PAGA','PAID','APPROVED','APROVADO','APROVADA','PAGAMENTO APROVADO'].includes(x))};
-const value=o=>{const v=o.mp_valor_esperado??o.total??o.valorTotal??o.valor??o.totalPedido;const n=Number(v);return Number.isFinite(n)&&n>=0?n:0};
-const commission=(o,p)=>{const confirmed=o.comissao;if(typeof confirmed==='number'&&Number.isFinite(confirmed)&&confirmed>=0)return confirmed;const rate=Number(o.mp_cupom_validado?.commissionRate??p.percent??p.comissaoPercentual);const base=Number(o.mp_subtotal_validado??o.subtotal);return Number.isFinite(rate)&&rate>=0&&rate<=100&&Number.isFinite(base)&&base>=0?Math.round(base*rate)/100:null};
+const {cupom,paid,value,commission,sum}=window.__ITA_COMISSAO_TESTE;
 const rowCell=(tr,v)=>{const td=document.createElement('td');td.textContent=String(v??'—');tr.appendChild(td);return td};
 function message(t){status.textContent=t}
 function reset(){current=null;$('ita-af-cupom').readOnly=false;$('ita-af-form').reset();$('ita-af-form-title').textContent='Cadastrar afiliada';if($('ita-af-history').open)$('ita-af-history').close();message('Novo cadastro pronto.')}
-function stats(c,p){if(!orders)return null;const found=orders.filter(d=>cupom(d.data())===norm(c));const ok=found.filter(d=>paid(d.data()));return{all:found,ok,commission:ok.reduce((sum,d)=>sum+(commission(d.data(),p)??0),0)}}
+function stats(c,p){if(!orders)return null;const found=orders.filter(d=>cupom(d.data())===norm(c));const ok=found.filter(d=>paid(d.data()));return{all:found,ok,commission:sum(ok.map(d=>d.data()),p)}}
 function render(){
  rows.replaceChildren();$('ita-af-count').textContent=records?records.length:'—';
  const couponOrders=orders&&records?orders.filter(d=>records.some(a=>norm(a.data().codigo||a.data().cupom)===cupom(d.data()))):null;
@@ -3509,9 +3517,7 @@ const STORE='https://itaenergyfit-bot.github.io/itaenergyfit-os/loja-teste/';
 let affiliates=null,orders=null,stops=[],editing=null,busy=false;
 const admin=()=>!!(window.firebase&&typeof firebase.auth==='function'&&firebase.auth().currentUser?.email?.toLowerCase()==='itaenergyfit@gmail.com');
 const norm=v=>String(v??'').trim().toUpperCase(),money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-const coupon=o=>norm(o.cupom||o.cupomAfiliada||o.codigoAfiliada||o.afiliadaCupom||o.coupon||o.couponCode||(typeof o.afiliada==='string'?o.afiliada:'')||(o.afiliada&&o.afiliada.cupom)||'');
-const paid=o=>['PAGO','PAGA','PAID','APPROVED','APROVADO','APROVADA','PAGAMENTO APROVADO'].includes(norm(o.statusPagamento||o.status_pagamento||o.pagamentoStatus||o.status||''))||norm(o.pagamento&&o.pagamento.status)==='APPROVED';
-const value=o=>{const n=Number(o.total??o.valorTotal??o.valor??o.totalPedido);return Number.isFinite(n)&&n>=0?n:0};
+const {cupom:coupon,paid,sum}=window.__ITA_COMISSAO_TESTE;
 const node=(tag,txt,cls)=>{const el=document.createElement(tag);if(txt!=null)el.textContent=String(txt);if(cls)el.className=cls;return el};
 const button=(label,fn)=>{const b=node('button',label);b.type='button';b.addEventListener('click',fn);return b};
 function setStatus(t){status.textContent=t}
@@ -3539,7 +3545,7 @@ function render(){
  else back.appendChild(node('p','Cupom não cadastrado: QR indisponível.'));
  back.append(node('p','Instagram: '+(p.redeSocial||p.instagram||'Não informado')),node('p','WhatsApp: '+(p.whatsapp||'Não informado')));
  const list=orders&&c?orders.filter(o=>coupon(o.data())===c):null,ok=list?list.filter(o=>paid(o.data())):null;
- const summary=node('p',list?'Pedidos: '+list.length+' | Pagos: '+ok.length+' | Comissão estimada (10%): '+money(ok.reduce((sum,o)=>sum+value(o.data())*.1,0)):'Pedidos e comissões: aguardando consulta');
+ const summary=node('p',list?'Pedidos: '+list.length+' | Pagos: '+ok.length+' | Comissão: '+money(sum(ok.map(o=>o.data()),p)):'Pedidos e comissões: aguardando consulta');
  const actions=node('div',null,'actions');actions.appendChild(button('Editar dados',()=>edit(d)));const flip=button('Ver verso',()=>{const showing=card.classList.toggle('show-back');flip.textContent=showing?'Ver frente':'Ver verso';flip.setAttribute('aria-pressed',String(showing))});flip.className='flip-button';flip.setAttribute('aria-pressed','false');card.append(front,back,flip,summary,actions);cards.appendChild(card);
  });
  for(let n=affiliates.length;n<10;n++){
