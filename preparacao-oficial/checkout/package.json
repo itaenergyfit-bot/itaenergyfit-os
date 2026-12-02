@@ -5,7 +5,8 @@
   },
   "scripts": {
     "test": "node cotacao-oficial.test.mjs && node frete-oficial.test.mjs && firebase emulators:exec --only firestore --project demo-ita-checkout-oficial \"node checkout-oficial.test.mjs\"",
-    "test:api": "firebase emulators:exec --config firebase.acesso.json --only firestore --project demo-ita-acesso-oficial \"node api-oficial.test.mjs\""
+    "test:api": "firebase emulators:exec --config firebase.acesso.json --only firestore --project demo-ita-acesso-oficial \"node api-oficial.test.mjs\"",
+    "test:limites": "node limites-oficiais.test.mjs"
   },
   "devDependencies": {
     "@google-cloud/firestore": "9.4.1",
