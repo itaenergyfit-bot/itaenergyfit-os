@@ -1,0 +1,87 @@
+--- worker-v6.2.mjs
++++ worker-v6.2.mjs
+@@ -97,2 +97,30 @@
+ }
++const couponCode = value => String(value ?? '').trim().toUpperCase();
++const hasCoupon = code => /^[A-Z0-9_-]{3,24}$/.test(code);
++class CheckoutError extends Error {
++  constructor(message, status = 422) { super(message); this.status = status; }
++}
++async function validatedCoupon(env, token, raw) {
++  const code = couponCode(raw);
++  if (!code) return null;
++  if (!hasCoupon(code)) throw new CheckoutError('Formato de cupom inválido.');
++  const {data} = await getDoc(env, token, `afiliadas/${code}`) || {};
++  if (!data || data.ativa !== true || data.codigo !== code) throw new CheckoutError('Cupom inválido ou inativo.');
++  const discountRate = data.descontoPercentual ?? 0;
++  const commissionRate = data.percent;
++  if (typeof discountRate !== 'number' || !Number.isFinite(discountRate) || discountRate < 0 || discountRate >= 100
++      || typeof commissionRate !== 'number' || !Number.isFinite(commissionRate) || commissionRate < 0 || commissionRate > 100) {
++    throw new CheckoutError('Cupom indisponível. Confira a configuração no sistema.');
++  }
++  return {code, discountRate, commissionRate};
++}
++async function quoteCoupon(request, env) {
++  const c = cors(request, env);
++  if (!originOf(env.LOJA_URL) || request.headers.get('Origin') !== originOf(env.LOJA_URL)) return json({error:'Origem não autorizada'},403,c);
++  const input = await request.json().catch(() => null);
++  const code = typeof input?.cupom === 'string' && input.cupom.length <= 32 ? couponCode(input.cupom) : '';
++  if (!hasCoupon(code)) throw new CheckoutError('Formato de cupom inválido.');
++  const coupon = await validatedCoupon(env, await signJwt(env), code);
++  return json({cupom: coupon.code, descontoPercentual: coupon.discountRate},200,{...c,'Cache-Control':'no-store'});
++}
+ function validOrderId(id) { return typeof id === 'string' && /^[A-Za-z0-9_-]{1,120}$/.test(id); }
+@@ -134,3 +162,3 @@
+   if (totalCents !== cents(order.total) || totalCents <= 0 || totalCents > 10000000) throw new Error('Total inconsistente');
+-  return { amount: totalCents / 100, subtotal: subtotalCents / 100 };
++  return { subtotalCents, shippingCents: cents(shipping) };
+ }
+@@ -147,3 +175,4 @@
+   if (doc.data.mp_status === 'approved') return;
+-  const code = String(doc.data.cupom || '').trim().toUpperCase();
++  const saved = doc.data.mp_cupom_validado;
++  const code = couponCode(saved ? saved.code : (saved === null ? '' : doc.data.cupom));
+   const changes = {status:'Pagamento Aprovado', mp_payment_id:paymentId, mp_status:'approved', mp_aprovado_em:new Date().toISOString()};
+@@ -151,6 +180,6 @@
+   if (code && /^[A-Z0-9_-]{1,60}$/.test(code)) {
+-    const affiliate = await getDoc(env, token, `afiliadas/${code}`);
+-    if (affiliate?.data.ativa === true && String(affiliate.data.codigo || '').toUpperCase() === code) {
+-      const percent = Number(affiliate.data.percent);
+-      if (percent >= 0 && percent <= 30 && Number.isFinite(percent)) {
++    const affiliate = saved ? null : await getDoc(env, token, `afiliadas/${code}`);
++    if (saved || (affiliate?.data.ativa === true && couponCode(affiliate.data.codigo) === code)) {
++      const percent = saved ? saved.commissionRate : Number(affiliate.data.percent);
++      if (percent >= 0 && percent <= (saved ? 100 : 30) && Number.isFinite(percent)) {
+         const commission = Math.round(cents(subtotal) * percent / 100) / 100;
+@@ -185,4 +214,10 @@
+   if (order.mp_status === 'approved' || String(order.status || '').toLowerCase().includes('aprov')) return json({ error: 'Pedido já pago' }, 409, c);
+-  const {amount, subtotal} = await validatedOrder(env, token, order);
+   if (order.mp_init_point && order.mp_preference_id && order.mp_modo === 'teste') return json({ init_point: order.mp_init_point, preference_id: order.mp_preference_id }, 200, c);
++  const {subtotalCents, shippingCents} = await validatedOrder(env, token, order);
++  const coupon = await validatedCoupon(env, token, order.cupom);
++  if (coupon && input.descontoPercentual !== coupon.discountRate) throw new CheckoutError('O desconto mudou ou não foi conferido. Confira o cupom e tente novamente.',409);
++  const discountCents = coupon ? Math.min(subtotalCents - 1, Math.round(subtotalCents * coupon.discountRate / 100)) : 0;
++  const subtotal = (subtotalCents - discountCents) / 100;
++  const amount = (subtotalCents - discountCents + shippingCents) / 100;
++  if (!validMoney(amount)) throw new CheckoutError('Valor final fora do limite permitido.');
+   const base = cleanUrl(env.LOJA_URL) + '/loja-teste/';
+@@ -203,3 +238,3 @@
+     mp_modo: 'teste', mp_preference_id: preference.id, mp_init_point: preference.init_point,
+-    mp_valor_esperado: amount, mp_subtotal_validado: subtotal, mp_criado_em: new Date().toISOString()
++    mp_valor_esperado: amount, mp_subtotal_validado: subtotal, mp_cupom_validado: coupon, descontoCupom: discountCents / 100, mp_criado_em: new Date().toISOString()
+   });
+@@ -314,7 +349,8 @@
+     const url = new URL(request.url);
+-    if (request.method === 'OPTIONS' && url.pathname === '/criar-pagamento') {
++    if (request.method === 'OPTIONS' && ['/criar-pagamento','/cupom-teste'].includes(url.pathname)) {
+       return new Response(null, { status: 204, headers: cors(request, env) });
+     }
+-    if (request.method === 'GET' && url.pathname === '/health') return json({ ok: true, service: 'itaenergyfit-pagamento', version: 'v6.2-teste' });
++    if (request.method === 'GET' && url.pathname === '/health') return json({ ok: true, service: 'itaenergyfit-pagamento', version: 'v6.3-cupons-teste' });
+     try {
++      if (url.pathname === '/cupom-teste' && request.method === 'POST') return await quoteCoupon(request, env);
+       if (url.pathname === '/criar-pagamento' && request.method === 'POST') return await createPayment(request, env, url);
+@@ -324,2 +360,3 @@
+     } catch (error) {
++      if (error instanceof CheckoutError) return json({error:error.message},error.status,cors(request,env));
+       console.error('Worker de pagamento:', error.message);

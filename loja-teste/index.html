@@ -85,9 +85,12 @@ Fs=f;const app=a.initializeApp(cfg);db=f.getFirestore(app);
 f.onSnapshot(f.collection(db,'produtos'),s=>{docs=s.docs.map(d=>({id:d.id,...d.data()}));aplicar()},e=>console.warn('produtos:',e.code));
 f.onSnapshot(f.doc(db,'config','vitrine'),s=>{if(s.exists()){vitrine=s.data();aplicarVitrine()}},e=>console.warn('vitrine:',e.code));
 }catch(e){console.warn('firebase:',e)}
+const MP_TESTE='https://itaenergyfit-pagamento.itaenergyfit.workers.dev';
+const couponCode=value=>String(value??'').trim().toUpperCase();
+const hasCoupon=code=>/^[A-Z0-9_-]{3,24}$/.test(code);
 const ST=['Aguardando Pagamento'],num=v=>{v=String(v??'').replace(/[^\d,.]/g,'');if(v.includes(','))v=v.replace(/\./g,'').replace(',','.');return parseFloat(v)||0},brl=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-try{const r=new URLSearchParams(location.search).get('ref'),c=r?r.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12):'';if(c)localStorage.setItem('ita_ref',JSON.stringify({c,t:Date.now()}))}catch(e){}
-const refSalvo=()=>{try{const o=JSON.parse(localStorage.getItem('ita_ref')||'null');return o&&Date.now()-o.t<30*864e5?o.c:''}catch(e){return ''}};
+try{const r=new URLSearchParams(location.search).get('ref'),c=couponCode(r);if(hasCoupon(c))localStorage.setItem('ita_ref',JSON.stringify({c,t:Date.now()}))}catch(e){}
+const refSalvo=()=>{try{const o=JSON.parse(localStorage.getItem('ita_ref')||'null');return o&&Date.now()-o.t<30*864e5&&hasCoupon(o.c)?o.c:''}catch(e){return ''}};
 const FRETE_URL='https://itaenergyfit-fret.itaenergyfit.workers.dev/';
 async function pacote(items){const por={};items.forEach(i=>{const k=String(i.product.id).split('::')[0];por[k]=(por[k]||0)+i.qty});
 let peso=0,alt=0,lar=0,comp=0;
@@ -103,10 +106,34 @@ if(!Number.isFinite(tot)||tot<=0||items.some(i=>num(i.product.price)<=0||!Number
 const o=document.createElement('div'),st='width:100%;box-sizing:border-box;padding:12px;margin:4px 0 10px;border-radius:10px;border:1px solid #2c3a33;background:#0e1f18;color:#fff;font-size:16px',bt='width:100%;padding:14px;border:0;border-radius:999px;background:var(--green-bright,#2ee59d);color:#000;font-weight:900;letter-spacing:.08em;cursor:pointer';
 o.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.78);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto';
 const box=h=>'<div style="background:#0b1511;color:#fff;max-width:420px;width:100%;border-radius:18px;padding:20px;margin:auto">'+h+'</div>';
-o.innerHTML=box('<h3 style="margin:0 0 4px;font-weight:900;font-size:20px">Finalizar compra</h3><p style="margin:0 0 14px;opacity:.7;font-size:13px">'+qt+' item(ns) · <b id="ck_tot">'+brl(tot)+'</b><span id="ck_fl"> + frete</span></p><label>Nome completo</label><input id="ck_n" style="'+st+'"><label>WhatsApp com DDD</label><input id="ck_w" inputmode="tel" style="'+st+'"><label>CEP</label><input id="ck_cep" inputmode="numeric" style="'+st+'"><div id="ck_fr" style="margin:-4px 0 10px;font-size:13px"></div><label>Endereço completo (rua, número, bairro, cidade/UF)</label><textarea id="ck_e" rows="2" style="'+st+'"></textarea><label>Código de afiliada ou cupom (opcional)</label><input id="ck_c" value="'+refSalvo()+'" style="'+st+';text-transform:uppercase"><p id="ck_m" style="color:#ff8a80;min-height:18px;margin:0 0 8px;font-size:13px"></p><button id="ck_ok" style="'+bt+'">PAGAR COM MERCADO PAGO — TESTE</button><button id="ck_x" style="width:100%;padding:12px;border:0;background:none;color:#fff;opacity:.7;cursor:pointer">Cancelar</button>');
-document.body.appendChild(o);const q=id=>o.querySelector('#'+id);let fr=null,seq=0,pedidoId=null,pedidoDados=null;
+o.innerHTML=box('<h3 style="margin:0 0 4px;font-weight:900;font-size:20px">Finalizar compra</h3><p style="margin:0 0 14px;opacity:.7;font-size:13px">'+qt+' item(ns) · <b id="ck_tot">'+brl(tot)+'</b><span id="ck_fl"> + frete</span></p><label>Nome completo</label><input id="ck_n" style="'+st+'"><label>WhatsApp com DDD</label><input id="ck_w" inputmode="tel" style="'+st+'"><label>CEP</label><input id="ck_cep" inputmode="numeric" style="'+st+'"><div id="ck_fr" style="margin:-4px 0 10px;font-size:13px"></div><label>Endereço completo (rua, número, bairro, cidade/UF)</label><textarea id="ck_e" rows="2" style="'+st+'"></textarea><label>Código de afiliada ou cupom (opcional)</label><input id="ck_c" maxlength="24" value="'+refSalvo()+'" style="'+st+';text-transform:uppercase"><button type="button" id="ck_apply" style="'+bt+'">Conferir cupom</button><p id="ck_coupon" role="status" aria-live="polite" style="min-height:18px;font-size:13px"></p><p id="ck_m" style="color:#ff8a80;min-height:18px;margin:0 0 8px;font-size:13px"></p><button id="ck_ok" style="'+bt+'">PAGAR COM MERCADO PAGO — TESTE</button><button id="ck_x" style="width:100%;padding:12px;border:0;background:none;color:#fff;opacity:.7;cursor:pointer">Cancelar</button>');
+document.body.appendChild(o);const q=id=>o.querySelector('#'+id);let fr=null,seq=0,pedidoId=null,pedidoDados=null,quote=null,couponSeq=0;
+function updateTotal(){
+ const subtotalCents=Math.round(tot*100);
+ const desconto=quote?Math.min(subtotalCents-1,Math.round(subtotalCents*quote.rate/100))/100:0;
+ q('ck_tot').textContent=brl(money(tot-desconto+(fr?Number(fr.price):0)));
+ q('ck_fl').textContent=fr?' (com frete)':' + frete';
+}
+async function checkCoupon(){
+ const revision=++couponSeq,code=couponCode(q('ck_c').value);quote=null;updateTotal();
+ if(!code){q('ck_coupon').textContent='';return true;}
+ if(!hasCoupon(code)){q('ck_coupon').textContent='Use de 3 a 24 caracteres: letras, números, hífen ou _.';return false;}
+ q('ck_coupon').textContent='Conferindo cupom…';
+ try{
+  const response=await fetch(MP_TESTE+'/cupom-teste',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cupom:code})});
+  const data=await response.json();
+  if(revision!==couponSeq||code!==couponCode(q('ck_c').value))return false;
+  if(!response.ok||data.cupom!==code||!Number.isFinite(data.descontoPercentual)||data.descontoPercentual<0||data.descontoPercentual>=100)throw Error(response.status===422?data.error:'Não foi possível conferir o cupom agora.');
+  quote={code,rate:data.descontoPercentual};
+  q('ck_coupon').textContent=quote.rate?'Cupom aplicado: '+quote.rate.toLocaleString('pt-BR')+'% nos produtos.':'Indicação registrada. Este cupom não dá desconto.';
+  updateTotal();return true;
+ }catch(e){if(revision===couponSeq)q('ck_coupon').textContent=e.message||'Não foi possível conferir o cupom agora.';return false;}
+}
+q('ck_apply').onclick=checkCoupon;
+q('ck_c').oninput=()=>{++couponSeq;quote=null;pedidoId=null;pedidoDados=null;q('ck_coupon').textContent='';updateTotal();};
+if(q('ck_c').value)void checkCoupon();
 const erro=t=>{q('ck_m').textContent=t;q('ck_ok').disabled=false;q('ck_ok').textContent='TENTAR PAGAMENTO'};
-q('ck_cep').oninput=async()=>{const c=q('ck_cep').value.replace(/\D/g,''),me=++seq;fr=null;pedidoId=null;pedidoDados=null;q('ck_tot').textContent=brl(tot);q('ck_fl').textContent=' + frete';
+q('ck_cep').oninput=async()=>{const c=q('ck_cep').value.replace(/\D/g,''),me=++seq;fr=null;pedidoId=null;pedidoDados=null;updateTotal();
 if(c.length!==8){q('ck_fr').textContent='';return}q('ck_fr').textContent='Calculando frete…';
 try{const ops=[];let aviso='';const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
 try{let addr;try{const cr=await fetch('https://viacep.com.br/ws/'+c+'/json/');if(!cr.ok)throw Error('CEP');addr=await cr.json();if(addr.erro||!addr.localidade||!addr.uf)throw Error('CEP');}catch(e){const cr=await fetch('https://brasilapi.com.br/api/cep/v1/'+c);if(!cr.ok)throw Error('CEP');const j=await cr.json();addr={localidade:j.city,uf:j.state,bairro:j.neighborhood};}
@@ -116,12 +143,12 @@ if(m&&origin===key&&Array.isArray(m.bairros)){const matches=m.bairros.filter(x=>
 }catch(e){console.warn('frete local',e);aviso='Entrega local: '+(e.code==='permission-denied'?'Firebase sem permissão de leitura.':'Falha na consulta de CEP ou Firebase.');}
 try{const r=await fetch(FRETE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cep:c,quantity:Math.min(50,qt),height:3,width:20,length:25,weight:0.3})}),j=await r.json();if(!r.ok)throw Error(j.error||'Falha no frete');ops.push(...(j.options||[]).filter(x=>Number.isFinite(Number(x.price))&&Number(x.price)>0));}catch(e){aviso+=(aviso?' ':'')+'SuperFrete indisponível.';}if(me!==seq)return;if(!ops.length){q('ck_fr').textContent=aviso||'Nenhuma opção de frete encontrada.';return;}
 const esc=v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');q('ck_fr').innerHTML=ops.map((p,k)=>'<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="radio" name="ckf" value="'+k+'"><span>'+esc(p.name)+' — <b>'+brl(Number(p.price))+'</b>'+(p.days?' · '+esc(p.days):'')+'</span></label>').join('')+(aviso?'<p>'+esc(aviso)+'</p>':'');
-q('ck_fr').onchange=e=>{if(e.target.name!=='ckf')return;fr=ops[Number(e.target.value)];pedidoId=null;pedidoDados=null;q('ck_tot').textContent=brl(money(tot+Number(fr.price)));q('ck_fl').textContent=' (com frete)'};
+q('ck_fr').onchange=e=>{if(e.target.name!=='ckf')return;fr=ops[Number(e.target.value)];pedidoId=null;pedidoDados=null;updateTotal()};
 }catch(e){if(me!==seq)return;q('ck_fr').textContent='Frete indisponível. Confira o CEP ou tente novamente.'}};
 q('ck_x').onclick=()=>o.remove();
 q('ck_ok').onclick=async()=>{
 if(q('ck_ok').disabled)return;
-const cliente=q('ck_n').value.trim(),whatsapp=q('ck_w').value.replace(/\D/g,''),cep=q('ck_cep').value.replace(/\D/g,''),endereco=q('ck_e').value.trim(),cupom=q('ck_c').value.trim().toUpperCase();
+const cliente=q('ck_n').value.trim(),whatsapp=q('ck_w').value.replace(/\D/g,''),cep=q('ck_cep').value.replace(/\D/g,''),endereco=q('ck_e').value.trim(),cupom=couponCode(q('ck_c').value);
 if(!cliente||cliente.length>=120||!/^\d{10,11}$/.test(whatsapp)||cep.length!==8||!endereco||endereco.length>=400||!fr)return erro('Preencha os dados e selecione o frete.');
 const itens=items.map(i=>({id:String(i.product.id).replace(/::(PP|P|M|G|GG)$/,':$1'),nome:String(i.product.name),qtd:i.qty,preco:num(i.product.price)}));
 if(itens.length>40||itens.some(i=>!/^([A-Za-z0-9_-]{1,120}):(PP|P|M|G|GG)$/.test(i.id)||i.qtd>100))return erro('Selecione um tamanho válido para cada produto.');
@@ -129,12 +156,13 @@ const frete={id:String(fr.id??''),servico:String(fr.name??''),preco:money(Number
 const dados={modo:'teste',cliente,whatsapp,cep,endereco,cupom,itens,subtotal:tot,total:money(tot+frete.preco),frete,status:'Aguardando Pagamento'};
 const assinatura=JSON.stringify(dados);
 q('ck_ok').disabled=true;q('ck_x').disabled=true;q('ck_m').textContent='Preparando pagamento de teste…';
-for(const id of ['ck_n','ck_w','ck_cep','ck_e','ck_c'])q(id).disabled=true;
+for(const id of ['ck_n','ck_w','ck_cep','ck_e','ck_c','ck_apply'])q(id).disabled=true;
 o.querySelectorAll('input[name=ckf]').forEach(x=>x.disabled=true);
 try{
+if(cupom&&(!quote||quote.code!==cupom)&&!await checkCoupon())throw Error('Confira o cupom ou retire o código para continuar.');
 if(!pedidoId||pedidoDados!==assinatura){const ref=Fs.doc(Fs.collection(db,'pedidosTeste'));pedidoId=ref.id;pedidoDados=assinatura;try{await Fs.setDoc(ref,{...dados,numero:'TESTE-'+ref.id.slice(0,8).toUpperCase(),criado:Date.now()});}catch(e){pedidoId=null;pedidoDados=null;throw e;}}
-const r=await fetch('https://itaenergyfit-pagamento.itaenergyfit.workers.dev/criar-pagamento',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pedidoId})});const j=await r.json();if(!r.ok||!j.init_point)throw Error(j.error||'Link de pagamento indisponível');const u=new URL(j.init_point);if(u.protocol!=='https:'||!/(^|\.)mercadopago\.com(\.br)?$/.test(u.hostname))throw Error('Endereço de pagamento inválido');location.assign(u.href);
-}catch(e){erro(e.code==='permission-denied'?'Firebase sem permissão para criar pedidosTeste. Verifique a regra do campo modo.':String(e.message||e));q('ck_x').disabled=false;for(const id of ['ck_n','ck_w','ck_cep','ck_e','ck_c'])q(id).disabled=false;o.querySelectorAll('input[name=ckf]').forEach(x=>x.disabled=false);}
+const r=await fetch(MP_TESTE+'/criar-pagamento',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pedidoId,...(cupom?{descontoPercentual:quote.rate}:{})})});const j=await r.json();if((r.status===409||r.status===422)&&cupom){quote=null;updateTotal();}if(!r.ok||!j.init_point)throw Error(j.error||'Link de pagamento indisponível');const u=new URL(j.init_point);if(u.protocol!=='https:'||!/(^|\.)mercadopago\.com(\.br)?$/.test(u.hostname))throw Error('Endereço de pagamento inválido');location.assign(u.href);
+}catch(e){erro(e.code==='permission-denied'?'Firebase sem permissão para criar pedidosTeste. Verifique a regra do campo modo.':String(e.message||e));q('ck_x').disabled=false;for(const id of ['ck_n','ck_w','ck_cep','ck_e','ck_c','ck_apply'])q(id).disabled=false;o.querySelectorAll('input[name=ckf]').forEach(x=>x.disabled=false);}
 };
 };
 })();
