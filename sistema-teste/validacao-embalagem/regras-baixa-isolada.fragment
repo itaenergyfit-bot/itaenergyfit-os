@@ -1,0 +1,54 @@
+// Adicione somente estas funções e matches dentro do bloco match /databases/{database}/documents.
+// Não substitua as regras atuais e não altere as permissões de pedidosTeste.
+function adminBaixaIsolada() {
+  return request.auth != null && request.auth.token.email_verified == true
+    && request.auth.token.email == 'itaenergyfit@gmail.com';
+}
+function pagamentoBaixaIsolada(id, pagamento) {
+  let origem = get(/databases/$(database)/documents/pedidosTeste/$(id)).data;
+  return origem.modo == 'teste' && origem.mp_modo == 'teste'
+    && origem.mp_status == 'approved' && origem.mp_payment_id == pagamento;
+}
+function antesBaixaIsolada(id) {
+  return get(/databases/$(database)/documents/embalagemPedidosTeste/$(id)).data;
+}
+function depoisBaixaIsolada(id) {
+  return getAfter(/databases/$(database)/documents/embalagemPedidosTeste/$(id)).data;
+}
+match /embalagemPedidosTeste/{id} {
+  allow read: if adminBaixaIsolada();
+  allow create: if adminBaixaIsolada()
+    && request.resource.data.keys().hasOnly(['ambiente','mp_status','origemPedido','pagamentoOrigem','assinaturaItens','itens','simulacao','embalagemConfirmada'])
+    && request.resource.data.ambiente == 'isolado' && request.resource.data.origemPedido == id
+    && request.resource.data.embalagemConfirmada == false && request.resource.data.mp_status == 'approved'
+    && request.resource.data.itens is list && request.resource.data.simulacao is list
+    && pagamentoBaixaIsolada(id, request.resource.data.pagamentoOrigem);
+  allow update: if adminBaixaIsolada()
+    && resource.data.ambiente == 'isolado' && resource.data.origemPedido == id
+    && resource.data.embalagemConfirmada == false && request.resource.data.embalagemConfirmada == true
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['embalagemConfirmada'])
+    && pagamentoBaixaIsolada(id, resource.data.pagamentoOrigem)
+    && getAfter(/databases/$(database)/documents/embalagemMovimentosTeste/$(id)).data.pedidoId == id;
+}
+match /embalagemProdutosTeste/{id} {
+  allow read: if adminBaixaIsolada();
+  allow create: if adminBaixaIsolada() && id.matches('fixture_[0-7]_[A-Za-z0-9_-]+')
+    && request.resource.data.keys().hasOnly(['ambiente','pedidoId','tamanhos'])
+    && request.resource.data.ambiente == 'isolado' && request.resource.data.tamanhos is map
+    && id.matches('fixture_[0-7]_' + request.resource.data.pedidoId)
+    && depoisBaixaIsolada(request.resource.data.pedidoId).origemPedido == request.resource.data.pedidoId
+    && depoisBaixaIsolada(request.resource.data.pedidoId).embalagemConfirmada == false
+    && !exists(/databases/$(database)/documents/embalagemPedidosTeste/$(request.resource.data.pedidoId));
+  allow update: if adminBaixaIsolada() && resource.data.ambiente == 'isolado'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tamanhos']) && request.resource.data.tamanhos is map
+    && antesBaixaIsolada(resource.data.pedidoId).embalagemConfirmada == false
+    && depoisBaixaIsolada(resource.data.pedidoId).embalagemConfirmada == true;
+}
+match /embalagemMovimentosTeste/{id} {
+  allow read: if adminBaixaIsolada();
+  allow create: if adminBaixaIsolada()
+    && request.resource.data.keys().hasOnly(['ambiente','pedidoId','movimentos'])
+    && request.resource.data.ambiente == 'isolado' && request.resource.data.pedidoId == id
+    && request.resource.data.movimentos is list
+    && antesBaixaIsolada(id).embalagemConfirmada == false && depoisBaixaIsolada(id).embalagemConfirmada == true;
+}
