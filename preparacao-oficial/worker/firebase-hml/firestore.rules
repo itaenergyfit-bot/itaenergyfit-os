@@ -1,0 +1,9 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // A vitrine de homologação acessa dados somente pelo Worker, nunca pelo SDK do navegador.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
