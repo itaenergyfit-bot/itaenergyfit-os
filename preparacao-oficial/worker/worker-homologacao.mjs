@@ -1,5 +1,6 @@
 // Deliberately inert preview entrypoint. No webhook, checkout, credentials or storage route is active.
 import {isHomologationProject} from './google-oauth-hml.mjs';
+export {buildHomologationFirebaseAuth} from './firebase-auth-hml.mjs';
 export {buildHomologationFirestore} from './firestore-homologacao.mjs';
 
 export default {
@@ -13,3 +14,4 @@ export default {
   return Response.json({erro:'A homologação conectada ainda não foi habilitada.'},{...status,status:503});
  }
 };
+

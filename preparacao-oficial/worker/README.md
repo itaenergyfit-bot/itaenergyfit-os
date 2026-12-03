@@ -15,12 +15,15 @@ padrão. Este código não deve substituir nenhum Worker já em uso.
 - O OAuth usa RSA/SHA-256, uma única renovação concorrente e o escopo do
   Datastore. Os testes assinam com chave fictícia e simulam a resposta do
   Google. Não foi usado nenhum segredo de conta real.
+- O login de homologação verifica assinatura RS256, projeto, validade,
+  conta desativada e revogação. Testado com chaves e contas fictícias; ainda
+  falta validar com uma conta real de homologação.
 - O teste de roteamento confirma que checkout, webhook e embalagem
   retornam 503. A compilação `--dry-run` não envia nada ao Cloudflare.
 
 ## Reproduzir
 
-Com Node 22+, rode `node worker-homologacao.test.mjs` nesta pasta.
+Com Node 22+, rode `node --test *.test.mjs` nesta pasta.
 Para compilar sem publicar: `npx wrangler@4.170.0 deploy --dry-run`.
 Em `../homologacao`, `npm run test:rest` verifica a leitura, reserva e baixa
 no projeto demo através da mesma implementação transacional.
@@ -29,8 +32,8 @@ no projeto demo através da mesma implementação transacional.
 
 1. Confirmar projeto Firebase de homologação e permissões mínimas da conta
    de serviço, sem modificar o Firebase atual.
-2. Preparar verificação dos tokens reais do Firebase e conexão ao vendedor
-   de teste do Mercado Pago, com controles separados para produção e teste.
+2. Verificar o login usando o projeto separado e conectar o vendedor
+   de teste do Mercado Pago, sem liberar transações de produção.
 3. Ligar as rotas no Worker separado somente depois de revisar a identidade
    do vendedor, assinatura de webhook, cotação do servidor e restrições do
    projeto. Testar Pix pendente e cancelamento antes de liberar reservas.
@@ -40,3 +43,6 @@ Nomes de configuração previstos: `FIREBASE_PROJECT_ID_HML`,
 credenciais no painel seguro do Cloudflare, nunca no GitHub nem no chat.
 
 Referências: [OAuth de conta de serviço](https://developers.google.com/identity/protocols/oauth2/service-account), [API REST do Firestore](https://firebase.google.com/docs/firestore/reference/rest/) e [segredos do Cloudflare](https://developers.cloudflare.com/workers/configuration/secrets/).
+
+Para o login: use uma conta de serviço separada no mesmo projeto, com `firebaseauth.users.get` e escopo OAuth `identitytoolkit`. Variáveis: `FIREBASE_AUTH_CLIENT_EMAIL_HML` e `FIREBASE_AUTH_PRIVATE_KEY_HML`. As chaves públicas do Google são obtidas por HTTPS; somente contas ativas com sessão válida seguem para a autorização do aplicativo.
+
