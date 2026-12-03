@@ -46,3 +46,17 @@ Referências: [OAuth de conta de serviço](https://developers.google.com/identit
 
 Para o login: use uma conta de serviço separada no mesmo projeto, com `firebaseauth.users.get` e escopo OAuth `identitytoolkit`. Variáveis: `FIREBASE_AUTH_CLIENT_EMAIL_HML` e `FIREBASE_AUTH_PRIVATE_KEY_HML`. As chaves públicas do Google são obtidas por HTTPS; somente contas ativas com sessão válida seguem para a autorização do aplicativo.
 
+
+## Mercado Pago de teste
+
+`mercado-pago-hml.mjs` ainda não é usado por rotas publicadas. Exige
+`MP_TEST_SELLER_ID` e `MP_ACCESS_TOKEN_HML`. Antes de chamar as Preferências,
+confere ID, país e domínio de e-mail da conta de teste no provedor. Valida
+novamente o coletor retornado pelo Mercado Pago antes de aceitar qualquer
+link ou pagamento. Usa somente os destinos de retorno e notificação de
+homologação; não substitui os endereços já publicados. O campo `live_mode`
+nunca é reescrito. O teste conectado precisa confirmar seu valor com a conta
+de teste e o comportamento do Pix pendente antes de habilitar o fluxo.
+
+Leia [Contas de teste do Checkout Pro](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro-preferences/test-accounts) e [Compras de teste](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro-preferences/integration-test/test-purchases). Use a conta de teste compradora e nunca dados de cartão reais.
+
