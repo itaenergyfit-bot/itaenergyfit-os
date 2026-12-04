@@ -1,0 +1,27 @@
+# Vitrine pública fora do GitHub Pages — plano de migração
+
+**Sem deploy ou alteração de `main`.** Fonte auditada: `main` em `9aad5968feeb6e09743ad07a1b80fb502855c005`.
+
+[GitHub Pages não permite hospedar e-commerce](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits). O repositório continua no GitHub. A opção inicial é hospedagem estática gratuita na Cloudflare, sem trocar os Workers de frete e de pagamento. O plano Firebase Spark é alternativa, com [10 GB/mês de transferência de Hosting gratuita](https://firebase.google.com/docs/hosting/usage-quotas-pricing). Confirme conta, domínio e permissões antes de escolher ou publicar. [Cloudflare: solicitações estáticas](https://developers.cloudflare.com/pages/functions/pricing/) e [limites dos arquivos](https://developers.cloudflare.com/pages/platform/limits/).
+
+## Inventário candidato ao pacote público
+
+| Raiz | Bytes no GitHub |
+| --- | ---: |
+| index.html | 2.814.492 |
+| manifest.json | 409 |
+| manifest.webmanifest | 622 |
+| sw.js | 1.050 |
+| icon-192.png | 24.986 |
+| icon-512.png | 91.213 |
+| icon-maskable-512.png | 68.591 |
+| **Total** | **3.001.363** |
+
+O maior arquivo é inferior a 25 MiB. Não publique o repositório inteiro: deixe fora `sistema/`, `sistema-teste/`, `loja-teste/`, `config/` e páginas de diagnóstico. O HTML da raiz ainda inclui um botão e código de admin, e não anuncia manifesto no HTML inspecionado. Separe o painel da cópia pública antes de liberar, em vez de simplesmente camuflar o link. Se houver instalação PWA na vitrine nova, escolha um manifesto só, torne `start_url` e `scope` relativos e teste instalação e cache no novo host. O `manifest.json` legado ainda aponta para `/itaenergyfit-os/`.
+
+## Conferências antes de divulgar
+
+1. Gere uma prévia sem acesso a dados de clientes, sem compras reais e sem alterar o endereço da loja atual. Confira vitrine, fotos, preço e WhatsApp no celular e no notebook.
+2. Verifique autenticação, origens permitidas no Firebase e no Worker de frete, e destinos separados do checkout e webhook. Inclua só a origem exata do novo ambiente; não use curingas. Não reutilize a conta de teste no site público.
+3. A loja de teste exige a origem e o caminho antigos. Os crachás do painel de teste montam `/loja-teste/?ref=<cupom>`; também existem links antigos para a raiz com `?ref=`. Verifique se algum crachá foi impresso ou distribuído. Se a manutenção de um redirecionamento for permitida, preserve só o `ref` validado para o destino fixo da nova loja. Caso contrário, gere QRs substitutos. Não mude links atuais até o teste e a aprovação.
+4. Teste Eliana e Thaysa separadamente: QR → cupom correto → pedido → pagamento aceito → uma comissão da afiliada certa. Pagamento pendente não comissiona. Confira links de divulgação e ensaie reversão no novo host antes da troca.
