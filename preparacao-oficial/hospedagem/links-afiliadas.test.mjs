@@ -7,6 +7,7 @@ const target='https://vitrine.example.test/';
 const links=createAffiliateLinks(target);
 test('converts old badge variants to one new fixed destination, preserving only ref',()=>{
  assert.equal(links.legacyDestination(old+'?ref=eliana01'),target+'?ref=ELIANA01');
+ assert.deepEqual(links.readStore(links.legacyDestination(old+'?ref=THAYSA02')),{status:'informado',code:'THAYSA02'});
  assert.equal(links.legacyDestination(old+'loja-teste/index.html?ref=THAYSA02&redirect=https://wrong.example#unused'),target+'?ref=THAYSA02');
  assert.equal(links.legacyDestination(old+'loja-teste/'),target);
  assert.equal(links.badge('THAYSA02'),target+'?ref=THAYSA02');

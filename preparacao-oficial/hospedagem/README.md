@@ -29,3 +29,7 @@ O maior arquivo é inferior a 25 MiB. Não publique o repositório inteiro: deix
 ## Teste local dos links
 
 O teste `node --test preparacao-oficial/hospedagem/links-afiliadas.test.mjs` cobre os dois endereços antigos, um destino novo fixo, a perda intencional de parâmetros alheios ao cupom e a cotação separada para Eliana e Thaysa com cadastros fictícios. Isso não confirma pagamento nem comissão. Não existe redirecionamento publicado. A vitrine pode ler o código, mas só o servidor valida se o cupom existe e está ativo; valores inválidos ou ambíguos nunca reaproveitam uma afiliada anterior.
+
+## Repetir o teste que falhou na confirmação visual
+
+O QR da Thaysa foi escaneado no celular e enviou para a raiz antiga, `https://itaenergyfit-bot.github.io/itaenergyfit-os/?ref=THAYSA02`, sem indicar na tela se o cupom foi reconhecido. Reproduza esse caso e escaneie um QR novo de cada afiliada. No carrinho, exiba o cupom e o desconto só depois da cotação validada pelo servidor. No painel, confira uma comissão da afiliada certa após o pagamento confirmado, e nenhuma enquanto estiver pendente. A distribuição de crachás impressos ainda não foi confirmada.
