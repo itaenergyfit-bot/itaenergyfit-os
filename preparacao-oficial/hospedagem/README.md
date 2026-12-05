@@ -25,3 +25,7 @@ O maior arquivo é inferior a 25 MiB. Não publique o repositório inteiro: deix
 2. Verifique autenticação, origens permitidas no Firebase e no Worker de frete, e destinos separados do checkout e webhook. Inclua só a origem exata do novo ambiente; não use curingas. Não reutilize a conta de teste no site público.
 3. A loja de teste exige a origem e o caminho antigos. Os crachás do painel de teste montam `/loja-teste/?ref=<cupom>`; também existem links antigos para a raiz com `?ref=`. Verifique se algum crachá foi impresso ou distribuído. Se a manutenção de um redirecionamento for permitida, preserve só o `ref` validado para o destino fixo da nova loja. Caso contrário, gere QRs substitutos. Não mude links atuais até o teste e a aprovação.
 4. Teste Eliana e Thaysa separadamente: QR → cupom correto → pedido → pagamento aceito → uma comissão da afiliada certa. Pagamento pendente não comissiona. Confira links de divulgação e ensaie reversão no novo host antes da troca.
+
+## Teste local dos links
+
+O teste `node --test preparacao-oficial/hospedagem/links-afiliadas.test.mjs` cobre os dois endereços antigos, um destino novo fixo, a perda intencional de parâmetros alheios ao cupom e a cotação separada para Eliana e Thaysa com cadastros fictícios. Isso não confirma pagamento nem comissão. Não existe redirecionamento publicado. A vitrine pode ler o código, mas só o servidor valida se o cupom existe e está ativo; valores inválidos ou ambíguos nunca reaproveitam uma afiliada anterior.
