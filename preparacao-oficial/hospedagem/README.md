@@ -33,3 +33,7 @@ O teste `node --test preparacao-oficial/hospedagem/links-afiliadas.test.mjs` cob
 ## Repetir o teste que falhou na confirmação visual
 
 O QR da Thaysa foi escaneado no celular e enviou para a raiz antiga, `https://itaenergyfit-bot.github.io/itaenergyfit-os/?ref=THAYSA02`, sem indicar na tela se o cupom foi reconhecido. Reproduza esse caso e escaneie um QR novo de cada afiliada. No carrinho, exiba o cupom e o desconto só depois da cotação validada pelo servidor. No painel, confira uma comissão da afiliada certa após o pagamento confirmado, e nenhuma enquanto estiver pendente. A distribuição de crachás impressos ainda não foi confirmada.
+
+## Gerar um pacote local antes de ativar a hospedagem
+
+`node empacotar-vitrine.mjs ./vitrine-revisada ./pacote-estatico` inclui apenas cinco arquivos públicos, fixa o manifesto relativo e bloqueia o painel antigo, caminhos legados e o cache anterior. Use somente HTML público já revisado e autossuficiente; o comando nunca conecta, publica ou troca endereço. A versão atual de `main` foi conferida e corretamente recusada por misturar código de administração. Três testes locais passaram (`node --test empacotar-vitrine.test.mjs`). A etapa seguinte é produzir o HTML só da vitrine e usar o pacote em uma prévia, sem ativar checkout ou anunciar o endereço. A lista é uma proteção adicional, não substitui revisão do código antes do lançamento.
