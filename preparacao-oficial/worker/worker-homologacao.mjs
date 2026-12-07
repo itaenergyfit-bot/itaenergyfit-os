@@ -1,17 +1,39 @@
-// Deliberately inert preview entrypoint. No webhook, checkout, credentials or storage route is active.
+// Preview Worker. Business routes stay inactive; a separately guarded login probe is optional.
 import {isHomologationProject} from './google-oauth-hml.mjs';
-export {buildHomologationFirebaseAuth} from './firebase-auth-hml.mjs';
+import {buildHomologationFirebaseAuth} from './firebase-auth-hml.mjs';
+export {buildHomologationFirebaseAuth};
 export {buildHomologationFirestore} from './firestore-homologacao.mjs';
 
-export default {
- async fetch(request,env={}){
-  const path=new URL(request.url).pathname;
-  const status={headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}};
-  if(path==='/health'&&request.method==='GET'){
-   return Response.json({ok:true,ambiente:'homologacao',operacional:false,
-    projetoSeparadoConfigurado:isHomologationProject(env.FIREBASE_PROJECT_ID_HML)},status);
+const origin='https://itaenergyfit-homologacao.itaenergyfit.workers.dev';
+const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
+const respond=(value,status=200)=>Response.json(value,{headers,status});
+const disabled=()=>respond({erro:'A homologação conectada ainda não foi habilitada.'},503);
+export function createHomologationWorker({authFactory=buildHomologationFirebaseAuth}={}){
+ let configured, verifier;
+ return {
+  async fetch(request,env={}){
+   const url=new URL(request.url);
+   if(url.pathname==='/health'&&request.method==='GET'){
+    return respond({ok:true,ambiente:'homologacao',operacional:false,
+     projetoSeparadoConfigurado:isHomologationProject(env.FIREBASE_PROJECT_ID_HML)});
+   }
+   if(url.origin!==origin||url.pathname!=='/diagnostico/login'||url.search||
+      request.method!=='GET'||env.HML_DIAGNOSTICS_ENABLED!=='true'||
+      !isHomologationProject(env.FIREBASE_PROJECT_ID_HML))return disabled();
+   const supplied=request.headers.get('Authorization')||'';
+   const match=/^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/.exec(supplied);
+   if(!match||match[1].length>8192)return respond({loginVerificado:false},401);
+   const cfg=[env.FIREBASE_PROJECT_ID_HML,env.FIREBASE_AUTH_CLIENT_EMAIL_HML,
+    env.FIREBASE_AUTH_PRIVATE_KEY_HML,env.FIREBASE_CLIENT_EMAIL_HML];
+   if(!verifier||!cfg.every((x,i)=>x===configured?.[i])){
+    try{verifier=authFactory(env);configured=cfg;}catch{return disabled();}
+   }
+   try{
+    const actor=await verifier(match[1]);
+    if(!actor?.uid)return respond({loginVerificado:false},401);
+    return respond({loginVerificado:true});
+   }catch{return respond({loginVerificado:false},401);}
   }
-  return Response.json({erro:'A homologação conectada ainda não foi habilitada.'},{...status,status:503});
- }
-};
-
+ };
+}
+export default createHomologationWorker();

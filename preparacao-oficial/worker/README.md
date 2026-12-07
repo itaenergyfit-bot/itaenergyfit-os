@@ -1,8 +1,7 @@
 # Worker separado para homologação: preparação sem deploy
 
 O Worker `itaenergyfit-homologacao` já pode ser compilado, mas **não tem
-checkout, webhook nem baixa de estoque habilitados**. Apenas `GET /health`
-responde. A configuração não cria domínio público ou URL de prévia por
+checkout, webhook nem baixa de estoque habilitados**. Por padrão apenas `GET /health` responde. A configuração não cria domínio público ou URL de prévia por
 padrão. Este código não deve substituir nenhum Worker já em uso.
 
 ## O que foi verificado
@@ -60,3 +59,7 @@ de teste e o comportamento do Pix pendente antes de habilitar o fluxo.
 
 Leia [Contas de teste do Checkout Pro](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro-preferences/test-accounts) e [Compras de teste](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro-preferences/integration-test/test-purchases). Use a conta de teste compradora e nunca dados de cartão reais.
 
+
+## Checagem de login carregada, mas desligada por padrão
+
+`GET /diagnostico/login` é opcional e só existe se `HML_DIAGNOSTICS_ENABLED=true`, no endereço exato do Worker separado e com credenciais desse Firebase de teste. Retorna somente se o login foi verificado, sem consultar estoque, criar pedidos, mostrar dados do comprador ou aceitar chamadas de outros sites. Não exponha tokens ou a senha do usuário. O Worker não foi publicado. Após uma prévia autorizada, valide primeiro o login; só depois avance para pagamentos.
