@@ -1,3 +1,4 @@
+import {isHomologationProject} from './projeto-hml.mjs';
 // Shared HTTP transaction implementation; callers own the environment and credential checks.
 const ID=/^[A-Za-z0-9_-]{1,120}$/;
 const KEY=/^[A-Za-z_][A-Za-z0-9_]{0,199}$/;
@@ -42,7 +43,7 @@ const checkId=x=>{if(typeof x!=='string'||!ID.test(x))fail('firestore-id','Ident
 export function createFirestoreRestClient({projectId,origin,accessToken,fetchImpl=fetch}={}){
  if(typeof fetchImpl!=='function'||typeof accessToken!=='function'||!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(projectId??''))throw Error('Cliente Firestore não configurado.');
  const demo=projectId==='demo-ita-homologacao'&&origin==='http://127.0.0.1:8092';
- const hml=/^itaenergyfit-hml-[a-z0-9][a-z0-9-]{0,11}[a-z0-9]$/.test(projectId)&&origin==='https://firestore.googleapis.com';
+ const hml=isHomologationProject(projectId)&&origin==='https://firestore.googleapis.com';
  if(!demo&&!hml)throw Error('Credenciais só podem ser usadas no emulador ou no Firestore de homologação.');
  const root='projects/'+projectId+'/databases/(default)/documents', base=origin+'/v1/'+root;
  const refs=new WeakSet();

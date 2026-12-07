@@ -1,3 +1,5 @@
+import {isHomologationProject} from '../homologacao/projeto-hml.mjs';
+export {isHomologationProject};
 const ENDPOINT='https://oauth2.googleapis.com/token';
 const DATASTORE='https://www.googleapis.com/auth/datastore';
 const IDENTITY='https://www.googleapis.com/auth/identitytoolkit';
@@ -6,7 +8,6 @@ export const createGoogleIdentityToken=options=>createGoogleToken(options,IDENTI
 const encoder=new TextEncoder();
 const b64url=bytes=>btoa(Array.from(new Uint8Array(bytes),n=>String.fromCharCode(n)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/g,'');
 const data=value=>b64url(encoder.encode(JSON.stringify(value)));
-export const isHomologationProject=id=>typeof id==='string'&&/^itaenergyfit-hml-[a-z0-9][a-z0-9-]{0,11}[a-z0-9]$/.test(id);
 function createGoogleToken({projectId,clientEmail,privateKey,fetchImpl=fetch,clock=Date.now}={},scope){
  if(!isHomologationProject(projectId)||typeof clientEmail!=='string'||(clientEmail.split('@').length!==2||!clientEmail.endsWith('@'+projectId+'.iam.gserviceaccount.com'))||
     !/^[a-z][a-z0-9-]{1,63}@/.test(clientEmail)||typeof privateKey!=='string'||typeof fetchImpl!=='function')

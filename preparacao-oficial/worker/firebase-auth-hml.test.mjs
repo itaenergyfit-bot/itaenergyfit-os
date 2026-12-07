@@ -4,7 +4,7 @@ import {generateKeyPairSync,sign} from 'node:crypto';
 import {createHomologationFirebaseAuth,buildHomologationFirebaseAuth} from './firebase-auth-hml.mjs';
 import {createGoogleDatastoreToken} from './google-oauth-hml.mjs';
 
-const p='itaenergyfit-hml-loja1', t=1796300000;
+const p='itaenergyfit-html-2098', t=1796300000;
 const pair=generateKeyPairSync('rsa',{modulusLength:2048});
 const other=generateKeyPairSync('rsa',{modulusLength:2048});
 const kid='key1', jwk={...pair.publicKey.export({format:'jwk'}),kid};

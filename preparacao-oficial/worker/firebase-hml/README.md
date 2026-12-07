@@ -3,7 +3,7 @@
 Este arquivo não substitui as regras do projeto oficial. Não copie clientes,
 pedidos, estoque, usuários ou segredos reais. Cadastre apenas dados fictícios.
 
-1. Confirme que o ID informado na visão geral começa com `itaenergyfit-hml-`.
+1. Confirme que o ID informado na visão geral é o do projeto separado: geralmente `itaenergyfit-hml-…`; a grafia `itaenergyfit-html-AAAA` também é aceita.
 2. Crie o Cloud Firestore padrão, sem faturamento, no projeto separado.
    Use modo de produção ao criar o banco (sem acesso público inicial).
 3. Instale as regras desta pasta **somente nesse projeto**. Confirme o ID

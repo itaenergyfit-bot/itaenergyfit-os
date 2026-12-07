@@ -5,11 +5,11 @@ import {buildHomologationFirestore} from './firestore-homologacao.mjs';
 import {createGoogleDatastoreToken} from './google-oauth-hml.mjs';
 import worker from './worker-homologacao.mjs';
 
-const env={FIREBASE_PROJECT_ID_HML:'itaenergyfit-hml-demo01',FIREBASE_CLIENT_EMAIL_HML:'ita-service@itaenergyfit-hml-demo01.iam.gserviceaccount.com'};
+const env={FIREBASE_PROJECT_ID_HML:'itaenergyfit-html-2098',FIREBASE_CLIENT_EMAIL_HML:'ita-service@itaenergyfit-html-2098.iam.gserviceaccount.com'};
 const keys=generateKeyPairSync('rsa',{modulusLength:2048,privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}});
 env.FIREBASE_PRIVATE_KEY_HML=keys.privateKey.replace(/\n/g,'\\n');
 let now=Date.UTC(2026,11,3),exchange=0,network=[];
-const ref='projects/itaenergyfit-hml-demo01/databases/(default)/documents/produtos/peca';
+const ref='projects/itaenergyfit-html-2098/databases/(default)/documents/produtos/peca';
 const mock=async(url,opts)=>{
  network.push(url);
  assert.equal(opts.redirect,'error');
@@ -25,7 +25,7 @@ const mock=async(url,opts)=>{
   assert.ok(p.exp-p.iat<3600);
   return Response.json({access_token:'tok_ficticio_hml_'+exchange,token_type:'Bearer',expires_in:3600});
  }
- assert.ok(url.startsWith('https://firestore.googleapis.com/v1/projects/itaenergyfit-hml-demo01/'));
+ assert.ok(url.startsWith('https://firestore.googleapis.com/v1/projects/itaenergyfit-html-2098/'));
  assert.equal(opts.headers.Authorization,'Bearer tok_ficticio_hml_'+exchange);
  if(url.endsWith('/produtos/peca'))return Response.json({name:ref,fields:{tamanhos:{mapValue:{fields:{PP:{integerValue:'5'}}}}}});
  if(url.endsWith(':beginTransaction'))return Response.json({transaction:'transacao-ficticia'});
@@ -59,6 +59,7 @@ now+=3541*1000;await d.get();assert.equal(exchange,2);
 const fail=createGoogleDatastoreToken({projectId:env.FIREBASE_PROJECT_ID_HML,clientEmail:env.FIREBASE_CLIENT_EMAIL_HML,privateKey:keys.privateKey,clock:()=>now,
  fetchImpl:async()=>Response.json({erro:'resposta privada não pode vazar'},{status:401})});
 await assert.rejects(fail,e=>!e.message.includes('resposta privada'));
+assert.throws(()=>buildHomologationFirestore({...env,FIREBASE_PROJECT_ID_HML:'itaenergyfit-html-outra'},{fetchImpl:mock}),/separado/);
 const h=await worker.fetch(new Request('https://demo.invalid/health'),env);
 assert.deepEqual(await h.json(),{ok:true,ambiente:'homologacao',operacional:false,projetoSeparadoConfigurado:true});
 for(const p of ['/checkout/preparar','/webhooks/mercado-pago','/embalagens/confirmar']){

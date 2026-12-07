@@ -11,7 +11,7 @@ padrão. Este código não deve substituir nenhum Worker já em uso.
   na jornada existente dos emuladores do Firebase.
 - A variante de homologação recusa o projeto oficial e qualquer destino que
   não seja o Firestore do Google para um projeto com prefixo
-  `itaenergyfit-hml-`. A conta de serviço deve pertencer ao mesmo projeto.
+  `itaenergyfit-hml-` ou a grafia `itaenergyfit-html-AAAA`. A conta de serviço deve pertencer ao mesmo projeto.
 - O OAuth usa RSA/SHA-256, uma única renovação concorrente e o escopo do
   Datastore. Os testes assinam com chave fictícia e simulam a resposta do
   Google. Não foi usado nenhum segredo de conta real.
