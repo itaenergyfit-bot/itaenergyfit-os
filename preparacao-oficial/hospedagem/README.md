@@ -37,3 +37,9 @@ O QR da Thaysa foi escaneado no celular e enviou para a raiz antiga, `https://it
 ## Gerar um pacote local antes de ativar a hospedagem
 
 `node empacotar-vitrine.mjs ./vitrine-revisada ./pacote-estatico` inclui apenas cinco arquivos públicos, fixa o manifesto relativo e bloqueia o painel antigo, caminhos legados e o cache anterior. Use somente HTML público já revisado e autossuficiente; o comando nunca conecta, publica ou troca endereço. A versão atual de `main` foi conferida e corretamente recusada por misturar código de administração. Três testes locais passaram (`node --test empacotar-vitrine.test.mjs`). A etapa seguinte é produzir o HTML só da vitrine e usar o pacote em uma prévia, sem ativar checkout ou anunciar o endereço. A lista é uma proteção adicional, não substitui revisão do código antes do lançamento.
+
+## Prévia manual da nova vitrine
+
+A prévia reaproveita somente quatro imagens da loja antiga. O novo HTML não usa Firebase nem traz o painel, checkout, catálogo de estoque ou preços. Mostra as coleções e prepara uma conversa no WhatsApp, sem dispará-la. Um `ref` único e bem formado aparece como indicação não confirmada. Desconto e comissão não são calculados. O `noindex` não torna a página privada: não hospede antes de obter aprovação e acesso ao destino de prévia.
+
+Em uma pasta de trabalho, copie apenas `manifest.webmanifest` e os três ícones da lista pública de `main` para `vitrine-revisada/`. Rode `node gerar-vitrine-manual.mjs /caminho/main/index.html ./vitrine-revisada/index.html`, depois use o empacotador. O teste em `main` fixado no inventário gerou cinco arquivos, total 1.324.968 bytes. Dois testes ficaram verdes (`node --test gerar-vitrine-manual.test.mjs`). Layout ainda precisa de revisão visual em celular e notebook antes da divulgação.
