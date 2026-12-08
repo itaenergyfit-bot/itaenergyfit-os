@@ -83,3 +83,15 @@ A notificação assinada e a consulta ao provedor continuam separadas.
 O adaptador não cria preferências enquanto o retorno estiver desligado.
 
 Para o editor do painel, a versão preparada é `dashboard/worker-com-retorno.js`. Preserve as variáveis do Worker separado. Não substitua os Workers oficiais.
+
+## Teste de login pelo navegador
+
+A variante de painel `dashboard/worker-com-teste-navegador.js` mantém
+retorno e pagamentos desligados por padrão. Só no Worker separado, com o
+diagnóstico habilitado, GET /diagnostico/testar-login serve uma página sem
+armazenamento local. Ela envia a senha fictícia diretamente ao serviço
+Firebase e usa apenas o token temporário no diagnóstico do mesmo Worker.
+Nenhuma credencial de serviço é incluída; não se usa senha real.
+Após o teste, desative HML_DIAGNOSTICS_ENABLED e confirme que ambas as
+rotas de diagnóstico voltaram a responder 503. Não use essa página na
+loja oficial.

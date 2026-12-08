@@ -2,6 +2,7 @@
 import {isHomologationProject} from './google-oauth-hml.mjs';
 import {buildHomologationFirebaseAuth} from './firebase-auth-hml.mjs';
 import {HML_WORKER_ORIGIN, retornoPagamentoHml} from './retorno-pagamento-hml.mjs';
+import {renderBrowserLoginHml} from './browser-login-hml.mjs';
 export {buildHomologationFirebaseAuth};
 export {buildHomologationFirestore} from './firestore-homologacao.mjs';
 
@@ -21,6 +22,10 @@ export function createHomologationWorker({authFactory=buildHomologationFirebaseA
    if(env.HML_RETURN_ENABLED==='true'&&isHomologationProject(env.FIREBASE_PROJECT_ID_HML)){
     const retorno=retornoPagamentoHml(request);
     if(retorno)return retorno;
+   }
+   if(url.origin===origin&&url.pathname==='/diagnostico/testar-login'&&request.method==='GET'&&!url.search&&
+      env.HML_DIAGNOSTICS_ENABLED==='true'&&isHomologationProject(env.FIREBASE_PROJECT_ID_HML)){
+    return renderBrowserLoginHml(env.FIREBASE_PROJECT_ID_HML)??disabled();
    }
    if(url.origin!==origin||url.pathname!=='/diagnostico/login'||url.search||
       request.method!=='GET'||env.HML_DIAGNOSTICS_ENABLED!=='true'||
