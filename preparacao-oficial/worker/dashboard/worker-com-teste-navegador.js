@@ -50,7 +50,7 @@ function createGoogleToken({projectId,clientEmail,privateKey,fetchImpl=fetch,clo
 
 
 const KEYS='https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
-const LOOKUP='https://identitytoolkit.googleapis.com/v1/accounts:lookup';
+const LOOKUP='https://identitytoolkit.googleapis.com/v1/projects/';
 const tf=new TextDecoder('utf-8',{fatal:true});
 const te=new TextEncoder();
 const rsa={name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'};
@@ -61,9 +61,10 @@ const uidOk=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(v);
 const epoch=v=>Number.isSafeInteger(v)&&v>0;
 
 function createHomologationFirebaseAuth(options={}){
- const {projectId,fetchImpl=fetch,clock=Date.now}=options;
+ const {projectId,fetchImpl=(...args)=>globalThis.fetch(...args),clock=Date.now,report=()=>{}}=options;
  if(!isHomologationProject(projectId))reject();
- const identityToken=createGoogleIdentityToken(options);
+ const identityToken=createGoogleIdentityToken({...options,fetchImpl});
+ const lookupUrl=LOOKUP+encodeURIComponent(projectId)+'/accounts:lookup';
  let cache, loading;
  const now=()=>Math.floor(clock()/1000);
  async function refresh(){
@@ -90,6 +91,7 @@ function createHomologationFirebaseAuth(options={}){
  }
 
  return async token=>{
+  let stage=null, status=null;
   try{
    if(typeof token!=='string'||token.length>8192)reject();
    const parts=token.split('.');
@@ -107,11 +109,16 @@ function createHomologationFirebaseAuth(options={}){
       !claims.firebase.sign_in_provider||claims.firebase.sign_in_provider==='anonymous')reject();
    const key=(await currentKeys()).get(header.kid);
    if(!key||!await crypto.subtle.verify(rsa,key,decode(s),te.encode(h+'.'+p)))reject();
-   const r=await fetchImpl(LOOKUP,{method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),
-    headers:{Authorization:'Bearer '+await identityToken(),'Content-Type':'application/json'},
-    body:JSON.stringify({targetProjectId:projectId,localId:[claims.sub]})});
+   stage='oauth';
+   const access=await identityToken();
+   stage='conta';
+   const r=await fetchImpl(lookupUrl,{method:'POST',redirect:'error',signal:AbortSignal.timeout(7000),
+    headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},
+    body:JSON.stringify({localId:[claims.sub]})});
+   status=r.status;
    if(!r.ok)reject();
    const d=await r.json(),user=d?.users?.[0];
+   stage='estado-da-conta';
    const validSince=typeof user?.validSince==='string'&&/^\d{1,12}$/.test(user.validSince)?Number(user.validSince):NaN;
    if(!Array.isArray(d?.users)||d.users.length!==1||user.localId!==claims.sub||
       (user.disabled!==undefined&&user.disabled!==false)||!epoch(validSince)||claims.auth_time<validSince||
@@ -119,15 +126,18 @@ function createHomologationFirebaseAuth(options={}){
    return {uid:claims.sub,aud:projectId,iss:claims.iss,firebase:{sign_in_provider:claims.firebase.sign_in_provider},
     email:typeof user.email==='string'?user.email:null,
     email_verified:claims.email_verified===true&&user.emailVerified===true&&typeof user.email==='string'&&claims.email===user.email};
-  }catch{reject();}
+  }catch{
+   if(stage)try{report({stage,status});}catch{}
+   reject();
+  }
  };
 }
 
 // Distinct service account from Firestore, with read-only Firebase Auth IAM.
-function buildHomologationFirebaseAuth(env,{fetchImpl=fetch,clock=Date.now}={}){
+function buildHomologationFirebaseAuth(env,{fetchImpl=(...args)=>globalThis.fetch(...args),clock=Date.now,report}={}){
  if(env?.FIREBASE_AUTH_CLIENT_EMAIL_HML===env?.FIREBASE_CLIENT_EMAIL_HML)reject();
  return createHomologationFirebaseAuth({projectId:env?.FIREBASE_PROJECT_ID_HML,
-  clientEmail:env?.FIREBASE_AUTH_CLIENT_EMAIL_HML,privateKey:env?.FIREBASE_AUTH_PRIVATE_KEY_HML,fetchImpl,clock});
+  clientEmail:env?.FIREBASE_AUTH_CLIENT_EMAIL_HML,privateKey:env?.FIREBASE_AUTH_PRIVATE_KEY_HML,fetchImpl,clock,report});
 }
 
 const HML_WORKER_ORIGIN = 'https://itaenergyfit-homologacao.itaenergyfit.workers.dev';
@@ -176,9 +186,9 @@ function retornoPagamentoHml(request) {
 }
 
 // Temporary browser UI, same origin as the guarded test verifier.
-const browserLoginScript = "\"use strict\";\nconst form = document.querySelector(\"form\"), config = document.getElementById(\"cfg\");\nconst password = document.getElementById(\"pw\"), output = document.getElementById(\"result\");\nconst button = document.querySelector(\"button\"), project = document.body.dataset.project;\nconst buyer = \"comprador-ita@example.com\";\nconst say = message => { output.textContent = message; };\nconst field = (raw, name) => [...raw.matchAll(new RegExp(\"(?:^|[,{\\\\s])['\\\"]?\" + name + \"['\\\"]?\\\\s*:\\\\s*['\\\"]([A-Za-z0-9_-]+)['\\\"]\",\"g\"))];\nform.addEventListener(\"submit\", async event => {\n  event.preventDefault();\n  if (button.disabled) return;\n  const cfg = config.value, p = field(cfg, \"projectId\"), k = field(cfg, \"apiKey\");\n  if (p.length !== 1 || p[0][1] !== project || k.length !== 1 || !/^AIza[A-Za-z0-9_-]{35}$/.test(k[0][1])) {\n    say(\"Cole o bloco Config do Firebase de teste indicado acima.\");\n    return;\n  }\n  const pw = password.value;\n  password.value = \"\";\n  button.disabled = true;\n  let step = \"Firebase\";\n  const safe = { credentials: \"omit\", cache: \"no-store\", redirect: \"error\", referrerPolicy: \"no-referrer\" };\n  try {\n    say(\"Conferindo login no Firebase…\");\n    const login = await fetch(\"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=\" + encodeURIComponent(k[0][1]), {\n      ...safe, method:\"POST\", headers:{\"Content-Type\":\"application/json\"},\n      body:JSON.stringify({email:buyer,password:pw,returnSecureToken:true}), signal:AbortSignal.timeout(15000)\n    });\n    if (!login.ok) { say(\"O Firebase não confirmou o login (HTTP \" + login.status + \").\"); return; }\n    const data = await login.json(), token = data.idToken;\n    if (data.email !== buyer || typeof token !== \"string\" || !/^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$/.test(token) || token.length > 8192) {\n      say(\"O Firebase não retornou o comprador de teste esperado.\"); return;\n    }\n    const part = token.split(\".\")[1].replace(/-/g,\"+\").replace(/_/g,\"/\");\n    const claims = JSON.parse(atob(part));\n    if (claims.aud !== project || claims.iss !== \"https://securetoken.google.com/\" + project) {\n      say(\"O login não corresponde ao projeto de teste.\"); return;\n    }\n    step = \"Cloudflare\";\n    say(\"Firebase confirmou. Conferindo no Cloudflare…\");\n    const verify = await fetch(\"/diagnostico/login\", {...safe, headers:{Authorization:\"Bearer \"+token}, signal:AbortSignal.timeout(15000)});\n    if (!verify.ok) { say(\"Firebase confirmado. O Cloudflare não confirmou o login (HTTP \" + verify.status + \").\"); return; }\n    if ((await verify.json()).loginVerificado !== true) { say(\"O Cloudflare respondeu, mas não confirmou o login.\"); return; }\n    config.value = \"\";\n    say(\"Login de teste confirmado pelo Cloudflare.\");\n  } catch {\n    say(\"Não consegui concluir a etapa \" + step + \". Verifique a conexão e tente novamente.\");\n  } finally {\n    button.disabled = false;\n  }\n});\n";
+const browserLoginScript = "\"use strict\";\nconst form = document.querySelector(\"form\"), config = document.getElementById(\"cfg\");\nconst password = document.getElementById(\"pw\"), output = document.getElementById(\"result\");\nconst button = document.querySelector(\"button\"), project = document.body.dataset.project;\nconst buyer = \"comprador-ita@example.com\";\nconst say = message => { output.textContent = message; };\nconst field = (raw, name) => [...raw.matchAll(new RegExp(\"(?:^|[,{\\\\s])['\\\"]?\" + name + \"['\\\"]?\\\\s*:\\\\s*['\\\"]([A-Za-z0-9_-]+)['\\\"]\",\"g\"))];\nform.addEventListener(\"submit\", async event => {\n  event.preventDefault();\n  if (button.disabled) return;\n  const cfg = config.value, p = field(cfg, \"projectId\"), k = field(cfg, \"apiKey\");\n  if (p.length !== 1 || p[0][1] !== project || k.length !== 1 || !/^AIza[A-Za-z0-9_-]{35}$/.test(k[0][1])) {\n    say(\"Cole o bloco Config do Firebase de teste indicado acima.\");\n    return;\n  }\n  const pw = password.value;\n  password.value = \"\";\n  button.disabled = true;\n  let step = \"Firebase\";\n  const safe = { credentials: \"omit\", cache: \"no-store\", redirect: \"error\", referrerPolicy: \"no-referrer\" };\n  try {\n    say(\"Conferindo login no Firebase…\");\n    const login = await fetch(\"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=\" + encodeURIComponent(k[0][1]), {\n      ...safe, method:\"POST\", headers:{\"Content-Type\":\"application/json\"},\n      body:JSON.stringify({email:buyer,password:pw,returnSecureToken:true}), signal:AbortSignal.timeout(15000)\n    });\n    if (!login.ok) { say(\"O Firebase não confirmou o login (HTTP \" + login.status + \").\"); return; }\n    const data = await login.json(), token = data.idToken;\n    if (data.email !== buyer || typeof token !== \"string\" || !/^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$/.test(token) || token.length > 8192) {\n      say(\"O Firebase não retornou o comprador de teste esperado.\"); return;\n    }\n    const part = token.split(\".\")[1].replace(/-/g,\"+\").replace(/_/g,\"/\");\n    const claims = JSON.parse(atob(part));\n    if (claims.aud !== project || claims.iss !== \"https://securetoken.google.com/\" + project) {\n      say(\"O login não corresponde ao projeto de teste.\"); return;\n    }\n    step = \"Cloudflare\";\n    say(\"Firebase confirmou. Conferindo no Cloudflare…\");\n    const verify = await fetch(\"/diagnostico/login\", {...safe, headers:{Authorization:\"Bearer \"+token}, signal:AbortSignal.timeout(28000)});\n    if (!verify.ok) { say(\"Firebase confirmado. O Cloudflare não confirmou o login (HTTP \" + verify.status + \").\"); return; }\n    if ((await verify.json()).loginVerificado !== true) { say(\"O Cloudflare respondeu, mas não confirmou o login.\"); return; }\n    config.value = \"\";\n    say(\"Login de teste confirmado pelo Cloudflare.\");\n  } catch {\n    say(\"Não consegui concluir a etapa \" + step + \". Verifique a conexão e tente novamente.\");\n  } finally {\n    button.disabled = false;\n  }\n});\n";
 const browserLoginStyle = ":root{color-scheme:dark}body{background:#12251d;color:#f3fff9;font:1rem/1.55 system-ui;margin:0 auto;padding:2rem 1rem;max-width:35rem}input,textarea,button{box-sizing:border-box;width:100%;font:inherit;padding:.65rem;margin:.25rem 0 1rem;border-radius:.4rem}textarea{min-height:7rem}button{border:0;background:#83efbb;color:#12251d;font-weight:700}h1{line-height:1.15}#result{min-height:3rem;font-weight:700}\n";
-const browserLoginCsp = "default-src 'none'; script-src 'sha256-YvhdCoSZKnU8TuEFKSOjSTesmMOJpGMBR+Zs6qWCoMg='; style-src 'sha256-BRBspZFp5pMvHhjDW2CmYFva0cZE2PxQ7Nq7VRVFM90='; connect-src 'self' https://identitytoolkit.googleapis.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const browserLoginCsp = "default-src 'none'; script-src 'sha256-5VG1BK6YrLYmOzNRmbpPUh3AM2S6H3lz6FG0nrK7x7U='; style-src 'sha256-BRBspZFp5pMvHhjDW2CmYFva0cZE2PxQ7Nq7VRVFM90='; connect-src 'self' https://identitytoolkit.googleapis.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 function renderBrowserLoginHml(projectId) {
  if(typeof projectId!=='string'||!/^itaenergyfit-(?:hml-[a-z0-9-]+|html-20[0-9]{2})$/.test(projectId))return null;
  return new Response(
@@ -227,7 +237,7 @@ function createHomologationWorker({authFactory=buildHomologationFirebaseAuth}={}
    const cfg=[env.FIREBASE_PROJECT_ID_HML,env.FIREBASE_AUTH_CLIENT_EMAIL_HML,
     env.FIREBASE_AUTH_PRIVATE_KEY_HML,env.FIREBASE_CLIENT_EMAIL_HML];
    if(!verifier||!cfg.every((x,i)=>x===configured?.[i])){
-    try{verifier=authFactory(env);configured=cfg;}catch{return disabled();}
+    try{verifier=authFactory(env,{report:({stage,status})=>console.warn("login-hml",{stage,status})});configured=cfg;}catch{return disabled();}
    }
    try{
     const actor=await verifier(match[1]);

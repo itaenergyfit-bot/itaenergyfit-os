@@ -36,7 +36,7 @@ export function createHomologationWorker({authFactory=buildHomologationFirebaseA
    const cfg=[env.FIREBASE_PROJECT_ID_HML,env.FIREBASE_AUTH_CLIENT_EMAIL_HML,
     env.FIREBASE_AUTH_PRIVATE_KEY_HML,env.FIREBASE_CLIENT_EMAIL_HML];
    if(!verifier||!cfg.every((x,i)=>x===configured?.[i])){
-    try{verifier=authFactory(env);configured=cfg;}catch{return disabled();}
+    try{verifier=authFactory(env,{report:({stage,status})=>console.warn("login-hml",{stage,status})});configured=cfg;}catch{return disabled();}
    }
    try{
     const actor=await verifier(match[1]);

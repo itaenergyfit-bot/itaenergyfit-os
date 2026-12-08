@@ -50,7 +50,7 @@ function createGoogleToken({projectId,clientEmail,privateKey,fetchImpl=fetch,clo
 
 
 const KEYS='https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
-const LOOKUP='https://identitytoolkit.googleapis.com/v1/accounts:lookup';
+const LOOKUP='https://identitytoolkit.googleapis.com/v1/projects/';
 const tf=new TextDecoder('utf-8',{fatal:true});
 const te=new TextEncoder();
 const rsa={name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'};
@@ -61,9 +61,10 @@ const uidOk=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(v);
 const epoch=v=>Number.isSafeInteger(v)&&v>0;
 
 function createHomologationFirebaseAuth(options={}){
- const {projectId,fetchImpl=fetch,clock=Date.now}=options;
+ const {projectId,fetchImpl=(...args)=>globalThis.fetch(...args),clock=Date.now,report=()=>{}}=options;
  if(!isHomologationProject(projectId))reject();
- const identityToken=createGoogleIdentityToken(options);
+ const identityToken=createGoogleIdentityToken({...options,fetchImpl});
+ const lookupUrl=LOOKUP+encodeURIComponent(projectId)+'/accounts:lookup';
  let cache, loading;
  const now=()=>Math.floor(clock()/1000);
  async function refresh(){
@@ -90,6 +91,7 @@ function createHomologationFirebaseAuth(options={}){
  }
 
  return async token=>{
+  let stage=null, status=null;
   try{
    if(typeof token!=='string'||token.length>8192)reject();
    const parts=token.split('.');
@@ -107,11 +109,16 @@ function createHomologationFirebaseAuth(options={}){
       !claims.firebase.sign_in_provider||claims.firebase.sign_in_provider==='anonymous')reject();
    const key=(await currentKeys()).get(header.kid);
    if(!key||!await crypto.subtle.verify(rsa,key,decode(s),te.encode(h+'.'+p)))reject();
-   const r=await fetchImpl(LOOKUP,{method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),
-    headers:{Authorization:'Bearer '+await identityToken(),'Content-Type':'application/json'},
-    body:JSON.stringify({targetProjectId:projectId,localId:[claims.sub]})});
+   stage='oauth';
+   const access=await identityToken();
+   stage='conta';
+   const r=await fetchImpl(lookupUrl,{method:'POST',redirect:'error',signal:AbortSignal.timeout(7000),
+    headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},
+    body:JSON.stringify({localId:[claims.sub]})});
+   status=r.status;
    if(!r.ok)reject();
    const d=await r.json(),user=d?.users?.[0];
+   stage='estado-da-conta';
    const validSince=typeof user?.validSince==='string'&&/^\d{1,12}$/.test(user.validSince)?Number(user.validSince):NaN;
    if(!Array.isArray(d?.users)||d.users.length!==1||user.localId!==claims.sub||
       (user.disabled!==undefined&&user.disabled!==false)||!epoch(validSince)||claims.auth_time<validSince||
@@ -119,15 +126,18 @@ function createHomologationFirebaseAuth(options={}){
    return {uid:claims.sub,aud:projectId,iss:claims.iss,firebase:{sign_in_provider:claims.firebase.sign_in_provider},
     email:typeof user.email==='string'?user.email:null,
     email_verified:claims.email_verified===true&&user.emailVerified===true&&typeof user.email==='string'&&claims.email===user.email};
-  }catch{reject();}
+  }catch{
+   if(stage)try{report({stage,status});}catch{}
+   reject();
+  }
  };
 }
 
 // Distinct service account from Firestore, with read-only Firebase Auth IAM.
-function buildHomologationFirebaseAuth(env,{fetchImpl=fetch,clock=Date.now}={}){
+function buildHomologationFirebaseAuth(env,{fetchImpl=(...args)=>globalThis.fetch(...args),clock=Date.now,report}={}){
  if(env?.FIREBASE_AUTH_CLIENT_EMAIL_HML===env?.FIREBASE_CLIENT_EMAIL_HML)reject();
  return createHomologationFirebaseAuth({projectId:env?.FIREBASE_PROJECT_ID_HML,
-  clientEmail:env?.FIREBASE_AUTH_CLIENT_EMAIL_HML,privateKey:env?.FIREBASE_AUTH_PRIVATE_KEY_HML,fetchImpl,clock});
+  clientEmail:env?.FIREBASE_AUTH_CLIENT_EMAIL_HML,privateKey:env?.FIREBASE_AUTH_PRIVATE_KEY_HML,fetchImpl,clock,report});
 }
 
 const HML_WORKER_ORIGIN = 'https://itaenergyfit-homologacao.itaenergyfit.workers.dev';
@@ -203,7 +213,7 @@ function createHomologationWorker({authFactory=buildHomologationFirebaseAuth}={}
    const cfg=[env.FIREBASE_PROJECT_ID_HML,env.FIREBASE_AUTH_CLIENT_EMAIL_HML,
     env.FIREBASE_AUTH_PRIVATE_KEY_HML,env.FIREBASE_CLIENT_EMAIL_HML];
    if(!verifier||!cfg.every((x,i)=>x===configured?.[i])){
-    try{verifier=authFactory(env);configured=cfg;}catch{return disabled();}
+    try{verifier=authFactory(env,{report:({stage,status})=>console.warn("login-hml",{stage,status})});configured=cfg;}catch{return disabled();}
    }
    try{
     const actor=await verifier(match[1]);

@@ -29,8 +29,8 @@ function setup(){
     calls.push(JSON.parse(Buffer.from(claim,'base64url')).scope);
     return Response.json({access_token:'example_fixture_token',token_type:'Bearer',expires_in:3600});
    }
-   assert.equal(url,'https://identitytoolkit.googleapis.com/v1/accounts:lookup');
-   assert.deepEqual(JSON.parse(init.body),{targetProjectId:p,localId:['buyer1']});
+   assert.equal(url,'https://identitytoolkit.googleapis.com/v1/projects/'+p+'/accounts:lookup');
+   assert.deepEqual(JSON.parse(init.body),{localId:['buyer1']});
    assert.equal(init.headers.Authorization,'Bearer example_fixture_token');
    return Response.json({users:state.user?[state.user]:[]},{status:state.lookupOK?200:503});
   }};
@@ -77,4 +77,14 @@ test('requires a dedicated, same-project account for the Worker login',async()=>
  assert.throws(()=>buildHomologationFirebaseAuth({...cfg,FIREBASE_CLIENT_EMAIL_HML:options.clientEmail},opts));
  assert.throws(()=>buildHomologationFirebaseAuth({...cfg,FIREBASE_PROJECT_ID_HML:'itaenergyfit-9bf92'},opts));
  assert.equal((await buildHomologationFirebaseAuth(cfg,opts)(token())).uid,'buyer1');
+});
+test('private diagnostic callback receives only stage and status after a valid signature',async()=>{
+ const {options,state}=setup();
+ const reports=[];
+ const verify=createHomologationFirebaseAuth({...options,report:result=>reports.push(result)});
+ await assert.rejects(verify('invalid-signature'));
+ assert.deepEqual(reports,[]);
+ state.lookupOK=false;
+ await assert.rejects(verify(token()),/Login de homologação inválido ou indisponível/);
+ assert.deepEqual(reports,[{stage:'conta',status:503}]);
 });
