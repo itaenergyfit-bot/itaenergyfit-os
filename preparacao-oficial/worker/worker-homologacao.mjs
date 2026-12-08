@@ -1,10 +1,11 @@
 // Preview Worker. Business routes stay inactive; a separately guarded login probe is optional.
 import {isHomologationProject} from './google-oauth-hml.mjs';
 import {buildHomologationFirebaseAuth} from './firebase-auth-hml.mjs';
+import {HML_WORKER_ORIGIN, retornoPagamentoHml} from './retorno-pagamento-hml.mjs';
 export {buildHomologationFirebaseAuth};
 export {buildHomologationFirestore} from './firestore-homologacao.mjs';
 
-const origin='https://itaenergyfit-homologacao.itaenergyfit.workers.dev';
+const origin=HML_WORKER_ORIGIN;
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 const respond=(value,status=200)=>Response.json(value,{headers,status});
 const disabled=()=>respond({erro:'A homologação conectada ainda não foi habilitada.'},503);
@@ -16,6 +17,10 @@ export function createHomologationWorker({authFactory=buildHomologationFirebaseA
    if(url.pathname==='/health'&&request.method==='GET'){
     return respond({ok:true,ambiente:'homologacao',operacional:false,
      projetoSeparadoConfigurado:isHomologationProject(env.FIREBASE_PROJECT_ID_HML)});
+   }
+   if(env.HML_RETURN_ENABLED==='true'&&isHomologationProject(env.FIREBASE_PROJECT_ID_HML)){
+    const retorno=retornoPagamentoHml(request);
+    if(retorno)return retorno;
    }
    if(url.origin!==origin||url.pathname!=='/diagnostico/login'||url.search||
       request.method!=='GET'||env.HML_DIAGNOSTICS_ENABLED!=='true'||

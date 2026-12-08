@@ -63,3 +63,23 @@ Leia [Contas de teste do Checkout Pro](https://www.mercadopago.com.br/developers
 ## Checagem de login carregada, mas desligada por padrão
 
 `GET /diagnostico/login` é opcional e só existe se `HML_DIAGNOSTICS_ENABLED=true`, no endereço exato do Worker separado e com credenciais desse Firebase de teste. Retorna somente se o login foi verificado, sem consultar estoque, criar pedidos, mostrar dados do comprador ou aceitar chamadas de outros sites. Não exponha tokens ou a senha do usuário. O Worker não foi publicado. Após uma prévia autorizada, valide primeiro o login; só depois avance para pagamentos.
+
+## Retorno da compra no Worker de teste
+
+Os três retornos do adaptador de homologação usam o domínio do Worker de
+teste, com os caminhos fixos `/retorno-pagamento/sucesso`,
+`/retorno-pagamento/falha` e `/retorno-pagamento/pendente`. O caminho
+anterior do GitHub Pages retornou 404 em 08/12/2026. Nenhum endereço oficial
+foi trocado.
+
+A versão preparada mantém o retorno desligado por padrão. Depois de
+aprovar uma implantação de teste, habilite `HML_RETURN_ENABLED=true`
+somente no Worker separado. Verifique as três páginas de retorno e o
+redirecionamento sem parâmetros antes de criar a primeira preferência.
+Revise a retenção de logs da hospedagem: o Mercado Pago pode incluir IDs
+na URL inicial, embora a página não os exiba nem os encaminhe.
+O retorno não consulta nem altera pedidos e não confirma pagamento.
+A notificação assinada e a consulta ao provedor continuam separadas.
+O adaptador não cria preferências enquanto o retorno estiver desligado.
+
+Para o editor do painel, a versão preparada é `dashboard/worker-com-retorno.js`. Preserve as variáveis do Worker separado. Não substitua os Workers oficiais.

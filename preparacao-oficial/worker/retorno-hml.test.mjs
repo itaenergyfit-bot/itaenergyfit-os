@@ -6,7 +6,6 @@ import assert from 'node:assert/strict';
 const main = new URL('../../homologacao-automacao/', import.meta.url);
 const read = (name) => readFileSync(new URL(name, main), 'utf8');
 const html = read('index.html'), src = read('retorno.js');
-const worker = readFileSync(new URL('./mercado-pago-hml.mjs', import.meta.url), 'utf8');
 const link = 'https://itaenergyfit-bot.github.io/itaenergyfit-os/homologacao-automacao/';
 const defaultText = /<p id="orientacao">([^<]+)<\/p>/.exec(html)[1];
 function render(tail){
@@ -17,8 +16,7 @@ function render(tail){
  });
  return {msg:target.textContent,replace};
 }
-test('all three fixed return paths render guidance, not a decision',()=>{
- assert.ok(worker.includes(link));
+test('legacy preview fixture still renders guidance, not a decision',()=>{
  assert.match(render('?retorno=sucesso&status=approved').msg,/confira o status/);
  assert.match(render('?retorno=pendente').msg,/aguarde a confirmação/);
  assert.match(render('?retorno=falha').msg,/Antes de tentar novamente/);

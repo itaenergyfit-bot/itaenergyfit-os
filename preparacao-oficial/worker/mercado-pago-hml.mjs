@@ -1,11 +1,11 @@
 import {createMercadoPagoPreferences} from '../checkout/mercado-pago-preferences.mjs';
 import {isHomologationProject} from './google-oauth-hml.mjs';
+import {HML_WORKER_ORIGIN, HML_PAYMENT_RETURN_URLS} from './retorno-pagamento-hml.mjs';
 
 const API='https://api.mercadopago.com';
 const ID=/^\d{1,24}$/;
 const TEST_EMAIL=/^[A-Za-z0-9._+-]+@testuser\.com$/i;
-const RET='https://itaenergyfit-bot.github.io/itaenergyfit-os/homologacao-automacao/';
-const NOTIFY='https://itaenergyfit-homologacao.itaenergyfit.workers.dev/webhooks/mercado-pago';
+const NOTIFY=HML_WORKER_ORIGIN+'/webhooks/mercado-pago';
 const HOSTS=new Set(['www.mercadopago.com.br','mercadopago.com.br','www.mercadopago.com','mercadopago.com']);
 const unavailable=()=>{throw Error('Conta de teste do Mercado Pago não verificada.');};
 const expectedId=(received,id)=>(typeof received==='string'||Number.isSafeInteger(received))&&String(received)===id;
@@ -35,12 +35,13 @@ export function buildHomologationMercadoPago(env,{fetchImpl=fetch,clock=Date.now
   return {collectorId};
  }
  const inner=createMercadoPagoPreferences({accessToken,clock,
-  backUrls:{success:RET+'?retorno=sucesso',failure:RET+'?retorno=falha',pending:RET+'?retorno=pendente'},
+  backUrls:HML_PAYMENT_RETURN_URLS,
   notificationUrl:NOTIFY,
   fetchImpl:async (target,options)=>{
    const url=new URL(target),path=url.pathname,method=options.method;
    if(url.origin!==API||url.search||url.hash)unavailable();
    if(method==='POST'&&path==='/checkout/preferences'){
+    if(env.HML_RETURN_ENABLED!=='true')throw Error('Retorno do checkout de teste ainda não habilitado.');
     await checkSeller();
     const p=await requireJson(await fetchImpl(target,options));
     if(!expectedId(p?.collector_id,collectorId)||typeof p.id!=='string'||!validCheckoutLink(p.init_point,p.id))unavailable();
